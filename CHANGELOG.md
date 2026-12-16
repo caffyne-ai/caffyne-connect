@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.9
+
+- A mail rule's preview clears what the site cached while building it, as every other undo does.
+- A site-wide setting the connector changes is read back as changed within the same request, whatever another
+  process has cached meanwhile.
+
 ## 0.14.8
 
 First public release. Caffyne Connect, for Frappe and ERPNext 15 and 16:

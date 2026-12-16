@@ -4,6 +4,8 @@ import json
 
 import frappe
 
+from caffyne_connect import settings
+
 KNOWN = "caffyne_release"
 TOLD = "caffyne_release_told"
 SUBJECT = "Caffyne Connect"
@@ -11,10 +13,9 @@ SUBJECT = "Caffyne Connect"
 
 def addresses():
 	"""Where to ask Caffyne, in order."""
-	from caffyne_connect import push, settings
+	from caffyne_connect import push
 
-	given = str(push._watched().get("deliver") or "").split()
-	return [f"{at}/v1/connector" for at in given] or [f"{settings.caffyne()}/api/connector"]
+	return push.caffyne_addresses("/v1/connector", "/api/connector")
 
 
 def frappe_major():
@@ -63,27 +64,21 @@ def _clean(got):
 	return {"latest": str(got.get("latest") or "")[:20], "least": str(got.get("least") or "")[:20], "notes": notes[:12], "more": int(got.get("more") or 0)}
 
 
-def _release(text):
-	from caffyne_connect.settings import _release
-
-	return _release(text)
-
-
 def known():
 	"""The release this site should know of: {has, latest, least, state, notes, more, host}; state is needed, available,
 	current or ""."""
 	from caffyne_connect import __version__
 
 	try:
-		kept = json.loads(frappe.db.get_global(KNOWN) or "{}")
+		kept = json.loads(settings.site_value(KNOWN) or "{}")
 	except ValueError:
 		kept = {}
-	have = _release(__version__)
+	have = settings._release(__version__)
 	latest, least = str(kept.get("latest") or ""), str(kept.get("least") or "")
-	notes = [n for n in kept.get("notes") or [] if _release(n.get("version")) > have]
+	notes = [n for n in kept.get("notes") or [] if settings._release(n.get("version")) > have]
 	state = ""
 	if latest:
-		state = "needed" if least and have < _release(least) else "available" if have < _release(latest) else "current"
+		state = "needed" if least and have < settings._release(least) else "available" if have < settings._release(latest) else "current"
 	return {"has": __version__, "latest": latest, "least": least, "state": state, "notes": notes, "more": int(kept.get("more") or 0) if kept.get("has") == __version__ else 0, "host": host()}
 
 
@@ -100,7 +95,7 @@ def _notify():
 	if now["state"] not in ("available", "needed"):
 		return
 	key = f"{now['latest']}|{now['state']}"
-	if frappe.db.get_global(TOLD) == key:
+	if settings.site_value(TOLD) == key:
 		return
 	if now["state"] == "needed":
 		subject = f"{SUBJECT} {now['has']} · Update needed"

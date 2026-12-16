@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 import frappe
 
+from caffyne_connect import ends
 from caffyne_connect.act import _background_jobs
 from caffyne_connect.refusing import Misshapen, NoMailAccount, NotAllowed, Unknown, Unsaid, Unsettled, refuse
 
@@ -426,7 +427,7 @@ def preview(notification, doctype, name=None, values=None):
 			frappe.local.message_log = []
 			to, cc, bcc = [], [], []
 	finally:
-		frappe.db.rollback(save_point="mail_preview")
+		ends.undo("mail_preview")
 	return {"subject": subject, "message": message, "to": sorted(to), "cc": sorted(cc), "bcc": sorted(bcc), "filled_when_sent": list(dict.fromkeys(labels))}
 
 

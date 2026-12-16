@@ -8,7 +8,7 @@ from datetime import timedelta
 import frappe
 from caffyne_connect.refusing import Misshapen, refuse
 
-from caffyne_connect import timed
+from caffyne_connect import settings, timed
 from caffyne_connect.api import from_platform
 
 # What is watched and where to deliver; site-wide, cached.
@@ -25,21 +25,32 @@ CACHE_SECONDS = 60
 
 
 def _watched():
-	got = frappe.cache().get_value(CACHE)
+	"""What is watched, read from its row: a request that changed it reads its own change (the site's caches may hold
+	what another process read before it), and every other reads it cached."""
+	own = frappe.local.flags.get("caffyne_watched_own")
+	got = None if own else frappe.cache().get_value(CACHE)
 	if got is None:
 		try:
-			got = json.loads(frappe.db.get_global(WATCHED) or "{}")
+			got = json.loads(settings.stored(WATCHED) or "{}")
 		except Exception:
 			got = {}
-		timed.keep(CACHE, got, CACHE_SECONDS)
+		if not own:
+			timed.keep(CACHE, got, CACHE_SECONDS)
 	return got if isinstance(got, dict) else {}
 
 
 def forget_watched():
-	"""What is watched is read again, now and once this transaction commits: a reader in between (the minute's beat,
-	the outbox's worker) read the list as it stood before."""
+	"""What is watched is read again: by this request from its row from now on, and by every other once this
+	transaction commits (a reader in between read the list as it stood before)."""
+	frappe.local.flags.caffyne_watched_own = True
 	frappe.cache().delete_value(CACHE)
 	frappe.db.after_commit.add(lambda: frappe.cache().delete_value(CACHE))
+
+
+def caffyne_addresses(given_path, own_path):
+	"""Where to reach Caffyne for one call, in order: each address Caffyne gave, else its own."""
+	given = str(_watched().get("deliver") or "").split()
+	return [f"{at}{given_path}" for at in given] or [f"{settings.caffyne()}{own_path}"]
 
 
 def ensure_table():
@@ -75,7 +86,7 @@ def watch(watched, deliver, dropped_seen=0, beat=""):
 	frappe.db.set_global(WATCHED, json.dumps({"kinds": kinds, "deliver": " ".join(x.rstrip("/") for x in str(deliver or "").split()), "beat": str(beat or "")}))
 	forget_watched()
 	frappe.db.commit()
-	dropped = int(frappe.db.get_global("caffyne_outbox_dropped") or 0)
+	dropped = int(settings.site_value("caffyne_outbox_dropped") or 0)
 	return {"listening": sorted(kinds), "dropped": dropped}
 
 
@@ -199,8 +210,6 @@ def _sealed(r):
 	import hashlib
 	import hmac
 
-	from caffyne_connect import settings
-
 	raw = json.dumps(_body(r), separators=(",", ":"), default=str).encode()
 	mac = hmac.new(settings.key_for("push").encode(), b"v1." + str(r["key"]).encode() + b"." + raw, hashlib.sha256).hexdigest()
 	return raw, "v1=" + mac
@@ -219,7 +228,7 @@ def _deliver():
 	gone = frappe.db.sql(f"select count(*) from `{TABLE}` where created < %s", (old,))[0][0]
 	if gone:
 		frappe.db.sql(f"delete from `{TABLE}` where created < %s", (old,))
-		frappe.db.set_global("caffyne_outbox_dropped", int(frappe.db.get_global("caffyne_outbox_dropped") or 0) + int(gone))
+		frappe.db.set_global("caffyne_outbox_dropped", int(settings.site_value("caffyne_outbox_dropped") or 0) + int(gone))
 		frappe.db.commit()
 	rows = frappe.db.sql(f"select name, `key`, kind, record, event, data from `{TABLE}` order by created, name limit {BATCH}", as_dict=True)
 	try:

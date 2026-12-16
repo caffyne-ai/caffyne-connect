@@ -19,8 +19,14 @@ def stored(key):
 	return got[0][0] if got else None
 
 
+def site_value(key):
+	"""A site-wide value: from its row while this transaction holds writes, as it may hold a change of its own that the
+	site's cache, refilled by another process, does not; otherwise as the site caches it."""
+	return stored(key) if frappe.db.transaction_writes else frappe.db.get_global(key)
+
+
 def _value(name):
-	return frappe.db.get_global(KEYS[name]) or ""
+	return site_value(KEYS[name]) or ""
 
 
 def shell():
@@ -209,8 +215,7 @@ def _link_addresses():
 	"""Where to ask Caffyne, in order."""
 	from caffyne_connect import push
 
-	given = str(push._watched().get("deliver") or "").split()
-	return [f"{at}/v1/connect/known" for at in given] or [f"{caffyne()}/api/connect/known"]
+	return push.caffyne_addresses("/v1/connect/known", "/api/connect/known")
 
 
 def _ask_link():
@@ -337,7 +342,7 @@ def status():
 	"""What the Caffyne page shows. Any signed-in desk user may view it; only a System Manager may change it."""
 	from caffyne_connect import __version__, release
 
-	heard = frappe.db.get_global(HEARD_KEY) or ""
+	heard = site_value(HEARD_KEY) or ""
 	# Computed in the site's time zone.
 	ago = max(0, int((frappe.utils.now_datetime() - frappe.utils.get_datetime(heard)).total_seconds())) if heard else None
 	return {

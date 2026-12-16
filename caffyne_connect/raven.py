@@ -78,10 +78,9 @@ def heard(doc, method=None):
 
 
 def _addresses():
-	from caffyne_connect import push, settings
+	from caffyne_connect import push
 
-	given = str(push._watched().get("deliver") or "").split()
-	return [f"{at}/v1/connect/raven" for at in given] or [f"{settings.caffyne()}/api/connect/raven"]
+	return push.caffyne_addresses("/v1/connect/raven", "/api/connect/raven")
 
 
 def deliver(told):

@@ -20,10 +20,9 @@ def installed():
 
 def addresses():
 	"""Where to tell Caffyne, in order."""
-	from caffyne_connect import push, settings
+	from caffyne_connect import push
 
-	given = str(push._watched().get("deliver") or "").split()
-	return [f"{at}/v1/connect/heard" for at in given] or [f"{settings.caffyne()}/api/connect/heard"]
+	return push.caffyne_addresses("/v1/connect/heard", "/api/connect/heard")
 
 
 def send():
