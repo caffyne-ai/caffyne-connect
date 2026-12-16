@@ -1,0 +1,29 @@
+# Each release of Caffyne Connect, signed as it is published with no key of ours: the source of the tag, attested by
+# this workflow's own GitHub identity and recorded in Sigstore's public log. Anyone checks a download with
+#   gh attestation verify caffyne_connect-<version>.tar.gz --repo caffyne-ai/caffyne-connect
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: The source of the release
+        run: git archive --format=tar.gz --prefix=caffyne_connect/ -o "caffyne_connect-${GITHUB_REF_NAME#v}.tar.gz" "$GITHUB_REF_NAME"
+      - name: Signed, in Sigstore's public log
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: caffyne_connect-*.tar.gz
+      - name: The release, with its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v h="## $v" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" "caffyne_connect-$v.tar.gz" --title "Caffyne Connect $v" --notes-file notes.md

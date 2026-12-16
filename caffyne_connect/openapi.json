@@ -1,0 +1,495 @@
+{
+	"openapi": "3.1.0",
+	"jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+	"info": {
+		"title": "Caffyne Connect",
+		"version": "3",
+		"license": {
+			"name": "AGPL-3.0-only",
+			"identifier": "AGPL-3.0-only"
+		},
+		"description": "The calls Caffyne makes to a Frappe site through Caffyne Connect. Each runs as the person it is for, through the site's own permission checks, forms and workflows. A call comes from the person's own page (their session) or from Caffyne's server (the site key with the person's DPoP-bound token, or a routine's grant), and both pass the same check. Frappe answers in `message`; an error keeps Frappe's body and adds RFC 9457 problem details under `problem`."
+	},
+	"servers": [
+		{
+			"url": "{site}",
+			"variables": {
+				"site": {
+					"default": "https://example.com",
+					"description": "The Frappe site's address."
+				}
+			}
+		}
+	],
+	"tags": [
+		{
+			"name": "data",
+			"description": "The business's data, as the person."
+		},
+		{
+			"name": "plumbing",
+			"description": "The site's link to Caffyne."
+		}
+	],
+	"security": [
+		{
+			"session": []
+		},
+		{
+			"siteKey": [],
+			"dpop": []
+		},
+		{
+			"siteKey": [],
+			"routineGrant": []
+		},
+		{
+			"siteKey": []
+		}
+	],
+	"paths": {
+		"/api/method/caffyne_connect.connection.run": {
+			"post": {
+				"operationId": "connection",
+				"summary": "The site's link to Caffyne",
+				"description": "status, pulse, person, people, needs, forget, rotate, rotate_confirm, calls, made, close and open come from Caffyne's server with the site key and act for nobody; whoami comes from Caffyne's server with the site key and a person's token, and answers whose it is; code and assertion come only from the signed-in person's own page.",
+				"tags": [
+					"plumbing"
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"do": {
+										"type": "string",
+										"description": "What to do.",
+										"enum": [
+											"status",
+											"pulse",
+											"person",
+											"people",
+											"needs",
+											"forget",
+											"rotate",
+											"rotate_confirm",
+											"calls",
+											"made",
+											"close",
+											"open",
+											"whoami",
+											"code",
+											"assertion"
+										]
+									},
+									"user": {
+										"type": "string",
+										"description": "pulse, needs: the person."
+									},
+									"email": {
+										"type": "string",
+										"description": "person: their email."
+									},
+									"count": {
+										"type": "integer",
+										"description": "needs: how many things wait on them. calls: the number of the row of Caffyne's calls it last saw, whose seal now is answered. close: the minutes the site stays closed to changes, at most 60."
+									},
+									"challenge": {
+										"type": "string",
+										"description": "code: the PKCE S256 challenge of the verifier Caffyne holds."
+									}
+								},
+								"additionalProperties": false,
+								"required": [
+									"do"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "What was asked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Answer"
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "Refused or failed: Frappe's error body, with RFC 9457 problem details under `problem` and the connector's cause.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Refusal"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/method/caffyne_connect.routine.run": {
+			"post": {
+				"operationId": "routine",
+				"summary": "A published routine's standing on the site",
+				"description": "From Caffyne's server with the site key: its grant made or revoked, and what the site tells Caffyne of as it changes.",
+				"tags": [
+					"plumbing"
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"do": {
+										"type": "string",
+										"description": "What to do.",
+										"enum": [
+											"grant",
+											"ungrant",
+											"watch"
+										]
+									},
+									"user": {
+										"type": "string",
+										"description": "grant: the person who publishes it."
+									},
+									"routine": {
+										"type": "string",
+										"description": "grant, ungrant: the routine's id."
+									},
+									"title": {
+										"type": "string",
+										"description": "grant: its title."
+									},
+									"scope": {
+										"description": "grant: what it may do, as whom."
+									},
+									"watched": {
+										"description": "watch: the doctypes and events watched."
+									},
+									"deliver": {
+										"type": "string",
+										"description": "watch: where to tell."
+									},
+									"dropped_seen": {
+										"type": "integer",
+										"description": "watch: deliveries dropped that Caffyne has seen."
+									},
+									"beat": {
+										"type": "string",
+										"description": "watch: Caffyne's heartbeat."
+									}
+								},
+								"additionalProperties": false,
+								"required": [
+									"do"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "What was done.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Answer"
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "Refused or failed: Frappe's error body, with RFC 9457 problem details under `problem` and the connector's cause.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Refusal"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/method/caffyne_connect.kernel.run": {
+			"post": {
+				"operationId": "kernel",
+				"summary": "Run a batch of commands as the person",
+				"description": "Reads (get, list, count, meta, report, code, job, rights, deleted, new, mapped, transitions, links, came_from, picture, address, definitions, printable, sheet, template, imported, most_kept, modules, desk, sizes, file, attachment, mail_preview, named, and call of a method marked read-only) run in one read-only transaction; each answers on its own. rights: the person as the desk boots them; deleted: records of a kind deleted since a time, as they were; new: a record as the site starts one, unsaved; mapped: the record a way of a form's Create menu makes from others, unsaved; transitions: a record's workflow steps open to the person; links: the link fields pointing at a kind, with where their tables sit (among: only in these kinds and their tables; tables: only in tables); printable: for each record named, why the site would not give its PDF; get with mails and open (its emails, the newest and those asked whole, their files, the senders the site knows), docinfo (what its form loads beside it), connections (its Connections and their counts), print (how its print page offers it), print_seen (what its first print carries), may [rights] (the record's own); meta with children (named tables' definitions within it), signature (a mark of what decides its form), permitted, and code (the code that sets its fields, sent again only when its stamp is not one of unless); get with onload: what its form is given as it loads; meta with levels, status_map and keys. A batch with any write (make, change, submit, cancel, delete, move, rename, comment, tag, assign, share, follow, attach, call) runs all or none in one transaction, held to the person's approval level and the card's yes, each record answered as the write left it and what the batch did beside it under `batch`; mail (an approved email sent as the person), keep_sheet, import and file_opened commit on their own, once per key, each the only command of its batch. Answers are data: values, the site's own messages as given, and for a refusal the exception's kind, its cause and which command it was. At most 50 commands (500 in the background), 20,000 rows a list, 5,000,000 bytes an answer and 20 seconds of reads; each limit reached is said in the answer.",
+				"tags": [
+					"data"
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"commands": {
+										"type": "array",
+										"description": "[{do, ...}] in order. A command's value may be a reference to an earlier command's answer: {\"from\": i, \"path\": [key, place, \"*\", ...]}, or {\"from\": i, \"column\": c} for the distinct values of a list's column; {\"first\": [value, ...]} is the first of its values that is set.",
+										"items": {
+											"type": "object",
+											"required": [
+												"do"
+											],
+											"properties": {
+												"do": {
+													"type": "string",
+													"enum": [
+														"get",
+														"list",
+														"count",
+														"meta",
+														"report",
+														"code",
+														"job",
+														"rights",
+														"deleted",
+														"new",
+														"mapped",
+														"transitions",
+														"links",
+														"came_from",
+														"picture",
+														"address",
+														"definitions",
+														"printable",
+														"sheet",
+														"template",
+														"imported",
+														"most_kept",
+														"modules",
+														"desk",
+														"sizes",
+														"file",
+														"attachment",
+														"mail_preview",
+														"named",
+														"make",
+														"change",
+														"submit",
+														"cancel",
+														"delete",
+														"move",
+														"rename",
+														"comment",
+														"tag",
+														"assign",
+														"share",
+														"follow",
+														"attach",
+														"mail",
+														"keep_sheet",
+														"import",
+														"file_opened",
+														"call"
+													]
+												}
+											}
+										}
+									},
+									"agreed": {
+										"description": "The card's yes: [{at, shown?}], at a command's place from 0."
+									},
+									"files": {
+										"description": "{name: {content}}: files a make, change or attach names, base64."
+									},
+									"background": {
+										"type": "integer",
+										"enum": [
+											0,
+											1
+										],
+										"description": "1: a write batch as the site's background job; answered {job}, asked with {\"do\": \"job\"}."
+									},
+									"check": {
+										"type": "integer",
+										"enum": [
+											0,
+											1
+										],
+										"description": "1: whether the batch with this Idempotency-Key went."
+									},
+									"preview": {
+										"type": "integer",
+										"enum": [
+											0,
+											1
+										],
+										"description": "A routine's Try: the batch runs and is rolled back."
+									},
+									"tell": {
+										"type": "string",
+										"description": "With background: Caffyne's address for the job's progress."
+									},
+									"run": {
+										"type": "string",
+										"description": "The routine run this batch belongs to."
+									},
+									"user": {
+										"type": "string",
+										"description": "The site user the call acts as (their user ID). From a person's page, only themselves; from Caffyne's server, the person its token is for."
+									}
+								},
+								"additionalProperties": false,
+								"required": [
+									"commands"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "{kernel, results: [{ok, value?, messages?, error?, waits_on?}], ms, limits, over_time?, too_large?}.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Answer"
+								}
+							}
+						}
+					},
+					"default": {
+						"description": "A write batch refused: nothing was kept. Frappe's error body with `kernel`: {refused, results, error?}.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Refusal"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"securitySchemes": {
+			"session": {
+				"type": "apiKey",
+				"in": "cookie",
+				"name": "sid",
+				"description": "The person's own session on the site (a page of theirs); POSTs carry Frappe's X-Frappe-CSRF-Token."
+			},
+			"siteKey": {
+				"type": "apiKey",
+				"in": "header",
+				"name": "X-Caffyne-Site-Key",
+				"description": "Caffyne's server: the key derived for calls from the site's connection secret."
+			},
+			"dpop": {
+				"type": "http",
+				"scheme": "DPoP",
+				"description": "With the site key: the OAuth token this site issued the person (Frappe's own token endpoint, Caffyne's client, scope caffyne, 15 minutes), as Authorization: DPoP <token>, with a DPoP proof (RFC 9449, ES256) by the key it is bound to, naming this request, the token's hash (ath) and who acts for the person (act.sub)."
+			},
+			"routineGrant": {
+				"type": "apiKey",
+				"in": "header",
+				"name": "X-Caffyne-Routine",
+				"description": "With the site key: a published routine's grant, to act within its scope."
+			}
+		},
+		"parameters": {
+			"IdempotencyKey": {
+				"name": "Idempotency-Key",
+				"in": "header",
+				"required": false,
+				"schema": {
+					"type": "string",
+					"maxLength": 140
+				},
+				"description": "draft-ietf-httpapi-idempotency-key-header: sent again with the same key, the write returns its first result and is done once; with check, asks whether it was done."
+			}
+		},
+		"schemas": {
+			"Answer": {
+				"type": "object",
+				"properties": {
+					"message": {
+						"description": "The call's answer."
+					},
+					"moves": {
+						"type": "array",
+						"description": "Every record whose state the call changed: [{type, name, was, docstatus, deleted?, asked?}]."
+					},
+					"move_counts": {
+						"type": "array",
+						"description": "Counts of what it made."
+					}
+				}
+			},
+			"Problem": {
+				"type": "object",
+				"description": "RFC 9457 Problem Details.",
+				"properties": {
+					"type": {
+						"type": "string",
+						"format": "uri-reference",
+						"description": "urn:caffyne-connect:problem:<cause>, the cause as in Refusal.cause."
+					},
+					"title": {
+						"type": "string",
+						"description": "The HTTP status phrase."
+					},
+					"status": {
+						"type": "integer",
+						"description": "The HTTP status."
+					},
+					"detail": {
+						"type": "string",
+						"description": "The site's own words."
+					}
+				}
+			},
+			"Refusal": {
+				"type": "object",
+				"properties": {
+					"problem": {
+						"$ref": "#/components/schemas/Problem"
+					},
+					"cause": {
+						"type": "string",
+						"enum": ["key", "person", "token", "grant", "scope", "access", "bound", "missing", "permission", "site", "fault"],
+						"description": "The cause, as in problem.type."
+					},
+					"beyond": {
+						"description": "For a write past the level: what it would have done."
+					},
+					"moves": {
+						"type": "array",
+						"description": "The state each record would have been left at."
+					},
+					"where": {
+						"description": "For a fault in one of the site's own apps: where it was raised."
+					},
+					"exc_type": {
+						"type": "string",
+						"description": "Frappe's exception type."
+					},
+					"_server_messages": {
+						"type": "string",
+						"description": "Frappe's messages, as the desk shows them."
+					},
+					"kernel": {
+						"description": "For a refused batch: each command's result ({ok, value?} / {ok: false, error: {kind, cause, message, messages, status, where?, facts}} / {ok: false, waits_on}), and `error` when the batch as a whole was refused. facts: what any refusal shows (shown, the site's form's words; outside; access; stopped) and a refusal of the connector's own kind's facts; its message is then empty."
+					},
+					"refusal": {
+						"description": "A refusal of the connector's own kind (Unsaid, Misshapen, Unknown, NotAllowed, RecordStands, ChangedSince, MadeFrom, ...): {kind, facts}, for the caller to word."
+					}
+				}
+			}
+		}
+	}
+}

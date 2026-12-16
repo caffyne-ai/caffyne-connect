@@ -1,0 +1,118 @@
+{
+ "actions": [],
+ "creation": "2026-12-06 08:00:00.000000",
+ "modified": "2026-12-06 08:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Caffyne Connect",
+ "name": "Caffyne Routine Grant",
+ "naming_rule": "Random",
+ "autoname": "hash",
+ "in_create": 1,
+ "track_changes": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "title_field": "title",
+ "description": "What each routine published in Caffyne may do on this site, and as whom. Revoke one to stop its runs here.",
+ "field_order": [
+  "title",
+  "user",
+  "reads_as",
+  "column_break_a",
+  "revoked",
+  "revoked_by",
+  "revoked_on",
+  "routine",
+  "section_scope",
+  "does",
+  "scope"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Routine",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Acts as",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "reads_as",
+   "fieldtype": "Small Text",
+   "label": "Reads as",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revoked",
+   "fieldtype": "Check",
+   "label": "Revoked",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "revoked_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Revoked by",
+   "read_only": 1,
+   "depends_on": "revoked"
+  },
+  {
+   "fieldname": "revoked_on",
+   "fieldtype": "Datetime",
+   "label": "Revoked on",
+   "read_only": 1,
+   "depends_on": "revoked"
+  },
+  {
+   "fieldname": "routine",
+   "fieldtype": "Data",
+   "label": "Routine in Caffyne",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_scope",
+   "fieldtype": "Section Break",
+   "label": "What it may do"
+  },
+  {
+   "fieldname": "does",
+   "fieldtype": "Small Text",
+   "label": "May",
+   "read_only": 1
+  },
+  {
+   "fieldname": "scope",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Scope",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "states": [],
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "index_web_pages_for_search": 0
+}

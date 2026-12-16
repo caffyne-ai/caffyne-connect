@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-06 06:30:00.000000",
+ "modified": "2026-12-11 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Caffyne Connect",
+ "name": "Caffyne Call",
+ "naming_rule": "Random",
+ "autoname": "hash",
+ "in_create": 1,
+ "read_only": 0,
+ "track_changes": 0,
+ "track_seen": 0,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "title_field": "method",
+ "description": "Each call Caffyne made to this site with its key: who it acted as, for whom, and whether it was allowed. Kept 90 days, each row sealed in order so a change or removal is found.",
+ "field_order": [
+  "method",
+  "outcome",
+  "reason",
+  "column_break_a",
+  "acted_as",
+  "on_behalf",
+  "actor",
+  "routine",
+  "generation",
+  "address",
+  "chain_section",
+  "seq",
+  "prev_hash",
+  "row_hash"
+ ],
+ "fields": [
+  {
+   "fieldname": "method",
+   "fieldtype": "Data",
+   "label": "Method",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "outcome",
+   "fieldtype": "Select",
+   "label": "Outcome",
+   "read_only": 1,
+   "in_list_view": 1,
+   "options": "Allowed\nRefused\nDone",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Data",
+   "label": "Reason, or what it changed",
+   "description": "Why a call was refused; for a Done row, what the call made, changed, submitted, cancelled or deleted.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "acted_as",
+   "fieldtype": "Data",
+   "label": "Acted as",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "on_behalf",
+   "fieldtype": "Select",
+   "label": "On behalf of",
+   "read_only": 1,
+   "in_list_view": 1,
+   "options": "Nobody\nPerson\nRoutine",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "actor",
+   "fieldtype": "Data",
+   "label": "Acted by",
+   "description": "Who acted for the person: web, phone, an MCP client (mcp:), another agent (a2a:), a routine (routine:), or caffyne for a call for nobody.",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "routine",
+   "fieldtype": "Data",
+   "label": "Routine",
+   "read_only": 1
+  },
+  {
+   "fieldname": "generation",
+   "fieldtype": "Int",
+   "label": "Key generation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Data",
+   "label": "Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chain_section",
+   "fieldtype": "Section Break",
+   "label": "Seal",
+   "collapsible": 1,
+   "description": "Each row is sealed in order: its number, the seal of the row before it and its own. A row changed or removed afterwards no longer matches (Caffyne Activity says whether the record is whole)."
+  },
+  {
+   "fieldname": "seq",
+   "fieldtype": "Int",
+   "label": "Number",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "prev_hash",
+   "fieldtype": "Data",
+   "label": "Seal of the row before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "row_hash",
+   "fieldtype": "Data",
+   "label": "Seal",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "states": [],
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "index_web_pages_for_search": 0
+}

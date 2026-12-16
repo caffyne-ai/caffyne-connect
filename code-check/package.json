@@ -1,0 +1,16 @@
+{
+	"name": "caffyne-connect-code-check",
+	"private": true,
+	"description": "Builds caffyne_connect/public/js/code-check.js: the check of Caffyne's signature on the workspace code, with the pinned libraries it uses.",
+	"license": "AGPL-3.0-only",
+	"scripts": {
+		"build": "esbuild check.mjs --bundle --format=iife --target=es2020 --legal-comments=inline --charset=ascii --banner:js=\"\\\"use strict\\\";\" --outfile=../caffyne_connect/public/js/code-check.js"
+	},
+	"dependencies": {
+		"@noble/ed25519": "3.2.0",
+		"@noble/hashes": "2.4.0"
+	},
+	"devDependencies": {
+		"esbuild": "0.24.0"
+	}
+}

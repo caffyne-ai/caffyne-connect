@@ -1,0 +1,22 @@
+{
+ "add_total_row": 0,
+ "creation": "2026-12-11 20:30:00.000000",
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "is_standard": "Yes",
+ "modified": "2026-12-11 20:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Caffyne Connect",
+ "name": "Caffyne Activity",
+ "owner": "Administrator",
+ "prepared_report": 0,
+ "ref_doctype": "Caffyne Call",
+ "report_name": "Caffyne Activity",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "System Manager"
+  }
+ ]
+}
