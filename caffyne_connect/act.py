@@ -11,7 +11,7 @@ import frappe
 
 from caffyne_connect import ends, timed
 from caffyne_connect.refusing import ChangedSince, Gone, Misshapen, NotAllowed, RecordStands, Unknown, Unsaid, Unsettled, refuse
-from caffyne_connect.transaction import at_its_end, together
+from caffyne_connect.transaction import _held as _a_try, apart, at_its_end, together, wants_its_own_commit
 from caffyne_connect.routine import _as_held, _build, _came_to, _record, _save, _tables_its_buttons_fill, _with_parts_changed, refused, rows_as_the_form_adds_them
 
 DOES = ("make", "change", "delete", "submit", "cancel", "move", "assign", "comment", "rename", "tag", "share", "follow", "attach", "call")
@@ -830,6 +830,22 @@ def _records(actions, key, upto, agreed, hook=None):
 		steps += [(at, _one, {**a, "modified": ""}) for at, a in enumerate(actions, 1)]
 		# After a refusal the rest are still tried, each undone alone, so the refusal names every cause at once.
 		refusals, went, first = [], [], None
+		# Where the site committed its own work at once (saves_at_once): all or none holds up to that command, which
+		# then runs by itself with its own commit, and the rest go on together after it.
+		cut = []
+
+		def by_itself(action, at):
+			ends.undo(f"caffyne_try_{at}")
+			from caffyne_connect.kept import partly
+
+			partly(done)
+			with apart():
+				frappe.db.commit()
+				out = _one(action)
+			frappe.db.savepoint("caffyne_act")
+			cut.append(at)
+			return {**out, "saved_at_once": True} if isinstance(out, dict) else out
+
 		for at, step, action in steps:
 			frappe.local.message_log = []
 			# A command naming an earlier one's answer waits when that one was refused.
@@ -851,6 +867,8 @@ def _records(actions, key, upto, agreed, hook=None):
 					if held and held.get("named") and action.get("name"):
 						_agreed_named(held, action)
 				out = step(action)
+				if step is _one and len(actions) > 1 and not refusals and wants_its_own_commit() and _a_try() is None:
+					out = by_itself(action, at)
 				if step is _one:
 					if hook is not None:
 						hook.went(at, out)
@@ -858,6 +876,14 @@ def _records(actions, key, upto, agreed, hook=None):
 					went.append(at)
 					_job_progress(len(went), len(actions))
 			except Exception as err:  # noqa: BLE001 - one refused: none of them is kept
+				if step is _one and len(actions) > 1 and not refusals and wants_its_own_commit() and _a_try() is None:
+					out = by_itself(action, at)
+					if hook is not None:
+						hook.went(at, out)
+					done.append(out)
+					went.append(at)
+					_job_progress(len(went), len(actions))
+					continue
 				if hook is not None:
 					hook.refused(at, err)
 				refused(err)
@@ -869,6 +895,9 @@ def _records(actions, key, upto, agreed, hook=None):
 					continue
 				_refused_whole(first)
 		if refusals:
+			if cut:
+				# What went before the site's own commit is kept whatever comes after: said with the refusal.
+				frappe.response["kept_before"] = {"at": cut[0], "done": done[: cut[0] - 1]}
 			_refused_whole(first)
 		# The saved documents are not returned to a form.
 		frappe.response.pop("docs", None)

@@ -227,20 +227,33 @@ def once(key, go):
 		return _first(_row(user, key))
 	if settle:
 		happened["going"] = True
+	frappe.local.flags.caffyne_kept_now = (user, key)
 	with noting() as saved:
 		try:
 			out = _reported(go)
 		except Exception as err:
+			frappe.local.flags.caffyne_kept_now = None
 			if settle:
 				from caffyne_connect.routine import refused
 
 				happened.update(error=refused(err), where=frappe.response.get("where"), saved=saved, marks=_marks(saved))
 			raise
+	frappe.local.flags.caffyne_kept_now = None
 	kept = _kept_form(out)
 	if settle:
 		happened.update(answer=kept, saved=saved, marks=_marks(saved))
 	frappe.db.sql(f"update `{KEPT}` set result = %s where `user` = %s and `key` = %s", (json.dumps(kept, default=str), user, key))
 	return out
+
+
+def partly(done):
+	"""A batch the site commits part of before its end (its own commit, act.records): its kept row says so before the
+	commit, with what is done, so a retry never runs again what was kept."""
+	now = frappe.local.flags.get("caffyne_kept_now")
+	if not now:
+		return
+	user, key = now
+	frappe.db.sql(f"update `{KEPT}` set result = %s where `user` = %s and `key` = %s", (json.dumps({"partly": True, "done": done}, default=str), user, key))
 
 
 def _again(row):

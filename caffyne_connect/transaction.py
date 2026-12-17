@@ -1566,6 +1566,29 @@ def together(on=True, in_a_try=False):
 
 
 
+def wants_its_own_commit():
+	"""Whether a command run inside together() asked to commit the site's work at once, on its own (saves_at_once)."""
+	refused = frappe.local.flags.get("caffyne_together")
+	return isinstance(refused, list) and not isinstance(refused, _TheTries) and "saves_at_once" in refused
+
+
+@contextmanager
+def apart():
+	"""Inside together(): the site's own commits go through, for the one command it saves at once, on its own; together
+	again after, with nothing of it left refused."""
+	flags = frappe.local.flags
+	had = flags.get("caffyne_together")
+	flags.caffyne_together = None
+	try:
+		yield
+	finally:
+		if isinstance(had, list):
+			had.clear()
+		flags.caffyne_together = had
+		if had is not None:
+			_before_commit(_no_commit)
+
+
 @contextmanager
 def only_builds(explained=None):
 	"""Code inside may only build an unsaved record: writes, sends, jobs and calls out refuse the block.
