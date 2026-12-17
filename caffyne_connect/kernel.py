@@ -23,9 +23,10 @@ from caffyne_connect.refusing import MadeFrom, Misshapen, NotAllowed, RoutineBou
 
 # 4: the `stamp` read (what a kind's definition as the person's desk loads it depends on).
 # 5: a routine's grant acts as its person alone; a read for one of its readers says `held_by` (what both may read).
-VERSION = 5
+# 6: the `boot` read (what a profile of the site is made from, the desk's own boot for the person).
+VERSION = 6
 
-READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "stamp", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole")
+READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "stamp", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole", "boot")
 WRITES = ("make", "change", "submit", "cancel", "delete", "move", "rename", "comment", "tag", "assign", "share", "follow", "attach")
 # Writes that commit on their own: each is the only command of its batch, once per key.
 ALONE = ("mail", "keep_sheet", "import", "file_opened")
@@ -426,6 +427,8 @@ def read(c):
 		return _definitions(c.get("unless"))
 	if do == "stamp":
 		return {"stamp": _definitions_stamp()}
+	if do == "boot":
+		return _boot(c.get("unless"))
 	if do == "printable":
 		return _printable(_needs(c, "doctype"), c.get("names") or [])
 	if do == "sizes":
@@ -839,6 +842,67 @@ def _apps():
 		except Exception:  # noqa: BLE001 - an app that states no version is marked by its name
 			out.append(app)
 	return out
+
+
+# The site's defaults a profile of it reads (System Settings, Global Defaults), as the desk boots them.
+BOOT_DEFAULTS = ("number_format", "date_format", "time_format", "first_day_of_the_week", "float_precision", "currency_precision", "country",
+	"company", "currency", "company_currency", "use_number_format_from_currency")
+
+
+def _boot(unless=None):
+	"""A profile of the site and the person, made by the functions the desk's own boot calls for each part (the page
+	reads the same in frappe.boot), read as the person and written nowhere: the whole boot also makes what a person who
+	never opened the desk lacks (their notification settings). The site's part comes with its stamp, only the stamp
+	where it is one of `unless`; the person's part always, with their language's words only where their stamp is not
+	one of `unless`."""
+	from frappe import translate
+	from frappe.boot import get_app_logo
+	from frappe.core.doctype.user_permission.user_permission import get_user_permissions
+	from frappe.utils.change_log import get_versions
+
+	from caffyne_connect.boot import add
+
+	hooked = frappe._dict()
+	add(hooked)
+	defaults = frappe.defaults.get_defaults() or {}
+	held = getattr(frappe, "client_cache", None) or frappe.cache
+	versions = {k: v["version"] for k, v in get_versions().items()}
+	currencies = frappe.get_all("Currency", filters={"enabled": 1}, fields=["name", "symbol", "symbol_on_right", "number_format"], order_by="name asc")
+	site = {
+		"versions": versions,
+		"metadata_version": held.get_value("metadata_version") or frappe.reset_metadata_version(),
+		"app_titles": {app: str(t[0]) for app in versions if (t := frappe.get_hooks("app_title", app_name=app))},
+		"logo": get_app_logo(),
+		"defaults": {k: defaults.get(k) for k in BOOT_DEFAULTS},
+		"time_zone": frappe.utils.get_system_timezone(),
+		"setup_complete": bool(frappe.is_setup_complete()),
+		"currencies": [dict(c) for c in currencies],
+		"skills": hooked.get("caffyne_skills") or [],
+		"rule_kinds": hooked.get("caffyne_rule_kinds") or [],
+		"routines_make": _routines_make(),
+	}
+	stamp = _stamped("boot", json.dumps(site, sort_keys=True, default=str))
+	user = frappe.session.user
+	lang = translate.get_user_lang(user) or "en"
+	company = frappe.defaults.get_user_default("Company") or defaults.get("company") or ""
+	words = _stamped(lang, frappe.utils.get_build_version(), *frappe.db.sql("select max(modified), count(*) from `tabTranslation`")[0])
+	person = {
+		"user": user,
+		"user_name": frappe.utils.get_fullname(user),
+		"manages_site": "System Manager" in frappe.get_roles(user),
+		"lang": lang,
+		# Its words' stamp, as the person's translations are kept (_rights' messages_stamp), and the words themselves
+		# where Caffyne does not hold that stamp.
+		"words": words,
+		**({} if words in (unless or []) else {"messages": translate.get_all_translations(lang) or {}}),
+		"company": company,
+		"company_currency": (frappe.get_cached_value("Company", company, "default_currency") if company and frappe.db.exists("Company", company) else None) or None,
+		"can_read": sorted(frappe.get_user().get_can_read()),
+		"user_permissions": get_user_permissions(user) or {},
+		"access": hooked.get("caffyne_access") or {},
+		"tools": hooked.get("caffyne_tools") or [],
+	}
+	return {"stamp": stamp, "person": person, **({"same": 1} if stamp in (unless or []) else {"site": site})}
 
 
 def _definitions_stamp():

@@ -5,6 +5,14 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.17
+
+- Caffyne reads the site and the person the way the desk boots them (the `boot` read): the site's versions, formats,
+  currencies and skills, and the person's company, rights, Caffyne access and their apps' tools. Each chat turn reads
+  it once, so the web, the phone and a phone whose site page is not signed in all see the site the same way. Nothing is
+  written, even for a person who has never opened the desk.
+- Kernel 6.
+
 ## 0.14.16
 
 - A kind's definition, as Caffyne reads it, says whether its records decide who may do what (`governs_access`): the
