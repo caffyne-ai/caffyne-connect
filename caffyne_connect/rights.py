@@ -405,3 +405,13 @@ def rule_kinds():
 	return [SHIPPED, OWN, OWN_OPENED_BY]
 
 
+# The DocTypes whose records decide who may do what: the permission rules, who may open a page or a report, a person's
+# roles, a role itself, the profiles that give roles or modules, and the rules that hold a person to some records.
+GOVERNING = (SHIPPED, OWN, OPENED_BY, OWN_OPENED_BY, "Role", "Role Profile", "Module Profile", "User Permission")
+
+
+def governs(doctype):
+	"""Whether a record of this DocType decides who may do what."""
+	return doctype in GOVERNING
+
+

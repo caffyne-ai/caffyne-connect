@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.16
+
+- A kind's definition, as Caffyne reads it, says whether its records decide who may do what (`governs_access`): the
+  permission rules, a role, a person's roles, who may open a page or a report, role and module profiles, and User
+  Permissions. Caffyne asks your yes on every change to them, whatever your approval mode.
+
 ## 0.14.15
 
 - A routine's grant acts only as the person who published it, with their own rights. Its readers (people it names, or

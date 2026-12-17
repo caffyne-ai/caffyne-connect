@@ -338,6 +338,11 @@ def read(c):
 			out = {k: meta.get(k) for k in keys if k not in MADE_PARTS}
 			if "fields" in keys and not isinstance(field_keys, list):
 				out["fields"] = [df.as_dict(no_nulls=True) for df in meta.fields]
+			# Whether its records decide who may do what (rights.governs).
+			if "governs_access" in keys:
+				from caffyne_connect.rights import governs
+
+				out["governs_access"] = governs(doctype)
 		else:
 			out = meta.as_dict(no_nulls=True)
 		if isinstance(field_keys, list) and (not isinstance(keys, list) or "fields" in keys):
