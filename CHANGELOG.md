@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.20
+
+- A record can now be made with the rows its own form fills from a button, such as a Payroll Entry's employees from Get
+  Employees, before it is saved. Only what fills the record runs; anything that would save or send on its own is
+  refused. The answer says which tables were filled.
+
 ## 0.14.19
 
 - A set of changes that includes one the site saves on its own straight away (submitting a Payroll Entry, which makes

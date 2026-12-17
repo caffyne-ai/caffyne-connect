@@ -349,8 +349,8 @@ def function(path):
 
 def record_methods(doctype):
 	"""The whitelisted methods a kind's records have, as its controller holds them (the kernel's code
-	`record_methods`): [{name, takes, own, frameworks}]; own: written in a class of the site's apps, frameworks: the
-	framework's own Document method."""
+	`record_methods`): [{name, takes, own, frameworks, fill?}]; own: written in a class of the site's apps, frameworks: the
+	framework's own Document method, fill: the label of one a make may fill its record with (act.fill_ways)."""
 	from frappe.model.base_document import get_controller
 	from frappe.model.document import Document
 
@@ -361,13 +361,14 @@ def record_methods(doctype):
 	cls = get_controller(doctype)
 	own = {n for k in cls.__mro__ if not issubclass(Document, k) for n in vars(k)}
 	whitelisted = set(frappe.whitelisted)
+	fills = {w["name"]: w["label"] for w in act.fill_ways(doctype)}
 	out = []
 	for name in sorted(n for n in dir(cls) if not n.startswith("_")):
 		fn = getattr(cls, name, None)
 		bare = getattr(fn, "__func__", fn)
 		if not callable(fn) or (fn not in whitelisted and bare not in whitelisted):
 			continue
-		out.append({"name": name, "takes": act._takes(bare), "own": name in own, "frameworks": fn is getattr(Document, name, None)})
+		out.append({"name": name, "takes": act._takes(bare), "own": name in own, "frameworks": fn is getattr(Document, name, None), **({"fill": fills[name]} if name in fills else {})})
 	return out
 
 

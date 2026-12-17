@@ -10,7 +10,7 @@ from contextlib import contextmanager
 import frappe
 
 from caffyne_connect import ends, timed
-from caffyne_connect.refusing import ChangedSince, Gone, Misshapen, NotAllowed, RecordStands, Unknown, Unsaid, Unsettled, refuse
+from caffyne_connect.refusing import ChangedSince, Gone, MadeFrom, Misshapen, NotAllowed, RecordStands, Unknown, Unsaid, Unsettled, refuse
 from caffyne_connect.transaction import _held as _a_try, apart, at_its_end, together, wants_its_own_commit
 from caffyne_connect.routine import _as_held, _build, _came_to, _record, _save, _tables_its_buttons_fill, _with_parts_changed, refused, rows_as_the_form_adds_them
 
@@ -294,6 +294,7 @@ def _one(action):
 		given = _files_put(action.get("type"), action.get("values"))
 		doc = _amended({**action, "values": given}) if action.get("amends") else _build({**action, "values": given})
 		frappe.local.caffyne_built = doc
+		filled = _filled(doc, action.get("fill"))
 		_python_checked(doc)
 		pressed = list(doc.flags.get("caffyne_pressed") or [])
 		frappe.local.flags.caffyne_made_with = None
@@ -304,7 +305,7 @@ def _one(action):
 		made_with = [{"type": dt, "name": dn} for dt, dn in frappe.local.flags.get("caffyne_made_with") or []]
 		frappe.local.flags.caffyne_made_with = None
 		ways = _ways_facts(saved.doctype)
-		return {**_record(saved), "did": "made", **({"pressed": pressed} if pressed else {}), **({"files": filed} if filed else {}),
+		return {**_record(saved), "did": "made", **({"pressed": pressed} if pressed else {}), **({"filled": filled} if filled else {}), **({"files": filed} if filed else {}),
 			**({"made_on_the_way": on_the_way} if on_the_way else {}), **({"made_with": made_with} if made_with else {}), **({"ways": ways} if ways else {})}
 	kind, name = action.get("type"), action.get("name")
 	if not kind or not name:
@@ -1258,6 +1259,60 @@ def _takes(fn):
 			d = p.default
 			out.append(f"{p.name}={d!r}" if d is None or isinstance(d, (bool, int, float)) or (isinstance(d, str) and len(d) <= 20) else f"{p.name}=…")
 	return out
+
+
+def fill_ways(doctype):
+	"""A kind's own whitelisted methods that take nothing, each with its label (its docstring's first line, else its
+	name): those a make may run on its record before the save (`fill`), as its form's own buttons run them."""
+	from frappe.model.base_document import get_controller
+	from frappe.model.document import Document
+
+	try:
+		cls = get_controller(doctype)
+	except Exception:  # noqa: BLE001 - a kind with no controller of its own has none
+		return []
+	own = {n for k in cls.__mro__ if not issubclass(Document, k) for n in vars(k)}
+	out = []
+	for name in sorted(n for n in own if not n.startswith("_")):
+		fn = getattr(cls, name, None)
+		bare = getattr(fn, "__func__", fn)
+		if not callable(fn) or (fn not in frappe.whitelisted and bare not in frappe.whitelisted):
+			continue
+		if any("=" not in t and not t.startswith("*") for t in _takes(bare)):
+			continue
+		said = (inspect.getdoc(bare) or "").strip().splitlines()
+		out.append({"name": name, "label": said[0].strip() if said and said[0].strip() else name})
+	return out
+
+
+def _filled(doc, methods):
+	"""Each of the record's own methods asked to fill it, run on it before its save as its form's button runs it, only
+	building: {method: the tables whose rows it changed}."""
+	if methods in (None, "", []):
+		return {}
+	if not isinstance(methods, list) or not all(isinstance(m, str) and m for m in methods):
+		refuse(Misshapen, what="fill", takes="a list of the record's own methods, by name")
+	ways = [w["name"] for w in fill_ways(doc.doctype)]
+	for m in methods:
+		if m not in ways:
+			refuse(Unknown, what="fill", name=m, on=doc.doctype, among=ways)
+	from caffyne_connect.transaction import only_builds
+
+	tables = [t.fieldname for t in doc.meta.get_table_fields()]
+	out = {}
+	for m in dict.fromkeys(methods):
+		before = {t: _rows_as_held(doc, t) for t in tables}
+		try:
+			with only_builds():
+				doc.run_method(m)
+		except MadeFrom as err:
+			refuse(MadeFrom, **{**getattr(err, "facts", {}), "fill": m})
+		out[m] = [t for t in tables if _rows_as_held(doc, t) != before[t]]
+	return out
+
+
+def _rows_as_held(doc, table):
+	return [sorted((k, str(v)) for k, v in r.as_dict(no_default_fields=True).items() if k != "idx") for r in doc.get(table) or []]
 
 
 def _declared_read(fn):

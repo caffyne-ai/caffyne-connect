@@ -376,6 +376,10 @@ def read(c):
 			out["dashboard"] = _dashboard(meta)
 		if int(c.get("restricted") or 0):
 			out["restricted"] = _restricted(meta)
+		if int(c.get("fills") or 0):
+			from caffyne_connect.act import fill_ways
+
+			out["fills"] = fill_ways(doctype)
 		return {k: out.get(k) for k in keys} if isinstance(keys, list) else out
 	if do == "report":
 		from frappe.desk.query_report import run as run_report
@@ -500,7 +504,7 @@ def own_run(fn, args, reading=False):
 
 
 # The parts of a kind's meta the kernel makes, rather than reads off its definition.
-MADE_PARTS = ("fields", "holders", "workflow", "children", "levels", "status_map", "signature", "permitted", "code", "write_levels", "role_permissions", "dashboard", "restricted")
+MADE_PARTS = ("fields", "holders", "workflow", "children", "levels", "status_map", "signature", "permitted", "code", "write_levels", "role_permissions", "dashboard", "restricted", "fills")
 
 PERMISSIONS = ("read", "select", "write", "create", "delete", "submit", "cancel", "amend", "print", "email", "report", "import", "export", "share")
 # Frappe's own reads the desk calls that Frappe does not mark read-only, run as the desk calls them.
