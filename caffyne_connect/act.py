@@ -102,6 +102,12 @@ def _sets(action):
 	return [str(k) for k in values] if action.get("do") == "change" and isinstance(values, dict) else []
 
 
+def _unvalued(action):
+	"""An action as the first check reads it: its record, and the fields it sets with no values."""
+	values = action.get("values")
+	return {**action, "values": dict.fromkeys(values)} if isinstance(values, dict) else action
+
+
 def _shown_first(action):
 	"""Reads one document of the batch as the user, and checks and locks it against the approved version."""
 	if not action.get("type") or not action.get("name"):
@@ -805,7 +811,8 @@ def _records(actions, key, upto, agreed, hook=None):
 		by_job = getattr(frappe.local, "caffyne_saved", None)
 		frappe.local.caffyne_saved = by_job if isinstance(by_job, _JobNoted) else Noted()
 		# Every approved document is checked and locked before any action runs.
-		steps = [(at, _shown_first, a) for at, a in enumerate(actions, 1) if a.get("modified") and a.get("do") != "make"]
+		# A record named by an earlier command's answer is made in this batch: nothing shown to check first.
+		steps = [(at, _shown_first, a) for at, a in enumerate(actions, 1) if a.get("modified") and a.get("do") != "make" and not _is_ref(a.get("name"))]
 		steps += [(at, _one, {**a, "modified": ""}) for at, a in enumerate(actions, 1)]
 		# After a refusal the rest are still tried, each undone alone, so the refusal names every cause at once.
 		refusals, went, first = [], [], None
@@ -824,7 +831,9 @@ def _records(actions, key, upto, agreed, hook=None):
 				frappe.db.savepoint(f"caffyne_try_{at}")
 			try:
 				if hook is not None:
-					action = hook.place(action, at)
+					# The first check reads a record and the fields it sets, never their values: a value naming an
+					# earlier command's answer is filled at its own step, once that command has gone.
+					action = hook.place(action, at) if step is _one else hook.place(_unvalued(action), at)
 					if held and held.get("named") and action.get("name"):
 						_agreed_named(held, action)
 				out = step(action)

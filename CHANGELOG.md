@@ -5,6 +5,11 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.11
+
+- A batch that makes a record and names it in a later change of another record shown first goes in one call: the
+  check against the version shown no longer reads the change's values before the record is made.
+
 ## 0.14.10
 
 - A new read, `named_whole`: the records a message names whole by a name or title of two or more words, among the
