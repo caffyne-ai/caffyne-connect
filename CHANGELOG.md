@@ -5,6 +5,13 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.15
+
+- A routine's grant acts only as the person who published it, with their own rights. Its readers (people it names, or
+  holders of a role it names) no longer act through it; a read made for one of them says `held_by`, and is made as the
+  routine's person, kept to what both may read. A role others hold never widens what a routine reads.
+- Kernel 5.
+
 ## 0.14.14
 
 - The API document says the kernel's version as the kernel does (4).

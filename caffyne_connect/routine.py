@@ -1423,9 +1423,29 @@ def _save(doc, sending=None):
 ATTACHMENT_MOST = 15 * 1024 * 1024
 
 
-def attachment(doctype, name, kind="pdf", print_format=""):
+def levels_of(doctype, name):
+	"""The levels the person may read each kind of one record at, its tables' kinds too, once they may read and print it:
+	{kind: levels} (what a routine's reader may be given of its print, held_by)."""
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	if not readable_records(doctype, [name]):
+		refuse(NotAllowed, right="read", doctype=doctype, name=name)
+	kinds = {doctype, *(df.options for df in frappe.get_meta(doctype).get_table_fields())}
+	return {k: set(frappe.get_meta(k).get_permlevel_access("read", user=frappe.session.user) or []) | {0} for k in kinds}
+
+
+def _held_to(doc, levels):
+	"""A record with every field above the levels given taken off, its tables' rows too."""
+	for d in [doc, *doc.get_all_children()]:
+		allowed = levels.get(d.doctype, {0})
+		for df in frappe.get_meta(d.doctype).fields:
+			if df.fieldname and int(df.permlevel or 0) not in allowed and df.fieldtype not in frappe.model.table_fields:
+				d.set(df.fieldname, None)
+
+
+def attachment(doctype, name, kind="pdf", print_format="", levels=None):
 	"""The attachments a routine's email takes from one record: its PDF or its files, as the person (the kernel's
-	`attachment`)."""
+	`attachment`). levels: a reader's ({kind: levels}, held_by): their PDF holds only what both may read."""
 	import base64
 
 	doc = frappe.get_doc(doctype, name)
@@ -1437,6 +1457,9 @@ def attachment(doctype, name, kind="pdf", print_format=""):
 		if why:
 			return {"files": [], "refused": why}
 		fmt = print_format or frappe.get_meta(doctype).default_print_format or "Standard"
+		if levels is not None:
+			doc.apply_fieldlevel_read_permissions()
+			_held_to(doc, levels)
 		data = printed(doc, fmt)
 		return {"files": [{"file_name": f"{name}.pdf", "type": "application/pdf", "content": base64.b64encode(data).decode()}], "printed": print_seen(doc, fmt)}
 	if kind == "files":

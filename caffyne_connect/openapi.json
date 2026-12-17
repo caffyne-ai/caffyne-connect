@@ -3,7 +3,7 @@
 	"jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
 	"info": {
 		"title": "Caffyne Connect",
-		"version": "4",
+		"version": "5",
 		"license": {
 			"name": "AGPL-3.0-only",
 			"identifier": "AGPL-3.0-only"
@@ -297,6 +297,10 @@
 														"file_opened",
 														"call"
 													]
+												},
+												"held_by": {
+													"type": "string",
+													"description": "Under a routine's grant, one of its readers (a person or a holder of a role it names) a read is made for: rights, meta, list, get, report or attachment, read as the routine's person and kept to what both may read; the reader's rights only narrow it."
 												}
 											}
 										}

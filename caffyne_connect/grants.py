@@ -29,22 +29,56 @@ def header(name):
 
 
 def routine(name, wanted=""):
-	"""What a routine's grant lets a call do: (user to act as, scope, routine id)."""
+	"""What a routine's grant lets a call do: (user to act as, scope, routine id). A grant acts as the one person who
+	published it, with their own rights; its readers only narrow what that person reads for them (held_by), so a
+	role others hold never widens what a routine reads."""
 	if not name or not frappe.db.exists(DOCTYPE, name):
 		raise NoGrant("no_grant")
 	g = frappe.db.get_value(DOCTYPE, name, ["user", "routine", "scope", "revoked"], as_dict=True)
 	if g.revoked:
 		raise NoGrant("revoked")
-	scope = json.loads(g.scope or "{}")
 	wanted = str(wanted or "").strip().lower()
-	if not wanted or wanted == str(g.user).lower():
-		return g.user, scope, g.routine
+	if wanted and wanted != str(g.user).lower():
+		raise NoGrant("only_its_person")
+	return g.user, json.loads(g.scope or "{}"), g.routine
+
+
+def reader(given):
+	"""A reader the routine's grant in force names (a person it names, or one holding a role it names): their user,
+	for narrowing what its person reads for them (held_by)."""
+	scope = frappe.local.flags.get("caffyne_scope")
+	if scope is None:
+		raise NoGrant("held_by_needs_a_grant")
+	wanted = str(given or "").strip().lower()
+	user = frappe.db.get_value("User", {"name": wanted, "user_type": "System User", "enabled": 1}, "name") if wanted else None
+	if not user:
+		raise NoGrant("not_a_reader")
 	readers = scope.get("readers") or {}
 	named = {str(u).lower() for u in readers.get("users") or []}
 	roles = set(readers.get("roles") or [])
-	if wanted in named or (roles and frappe.db.exists("Has Role", {"parenttype": "User", "parent": wanted, "role": ["in", list(roles)]})):
-		return wanted, {**scope, "reading": True}, g.routine
+	if wanted in named or (roles and frappe.db.exists("Has Role", {"parenttype": "User", "parent": user, "role": ["in", list(roles)]})):
+		return user
 	raise NoGrant("not_a_reader")
+
+
+class as_reader:
+	"""While a reader's own rights are asked, inside this call only (what they may read narrows what the grant's person
+	reads for them; nothing read as them leaves the site but what both may read). Reads only."""
+
+	def __init__(self, user):
+		self.user = user
+
+	def __enter__(self):
+		self.was = frappe.session.user
+		self.scope = frappe.local.flags.get("caffyne_scope")
+		frappe.set_user(self.user)
+		frappe.local.flags.caffyne_scope = {**(self.scope or {}), "reading": True}
+		return self
+
+	def __exit__(self, *exc):
+		frappe.set_user(self.was)
+		frappe.local.flags.caffyne_scope = self.scope
+		return False
 
 
 def _linked(kinds):

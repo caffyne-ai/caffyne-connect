@@ -22,7 +22,8 @@ from caffyne_connect.api import door, from_server, idempotency_key, opened
 from caffyne_connect.refusing import MadeFrom, Misshapen, NotAllowed, RoutineBound, TryBound, Unknown, Unsaid, Unsettled, refuse
 
 # 4: the `stamp` read (what a kind's definition as the person's desk loads it depends on).
-VERSION = 4
+# 5: a routine's grant acts as its person alone; a read for one of its readers says `held_by` (what both may read).
+VERSION = 5
 
 READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "stamp", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole")
 WRITES = ("make", "change", "submit", "cancel", "delete", "move", "rename", "comment", "tag", "assign", "share", "follow", "attach")
@@ -268,7 +269,8 @@ def _read_batch(commands, started):
 				continue
 			frappe.local.message_log = []
 			try:
-				value = read(resolved(c, answer_of))
+				asked = resolved(c, answer_of)
+				value = held_by(asked) if asked.get("held_by") else read(asked)
 				if c["do"] == "list" and c.get("keep") is False:
 					unsent[at] = value
 					lists = value.get("each") or [value]
@@ -515,6 +517,72 @@ def _desk(method, args):
 	given = frappe.parse_json(args) if isinstance(args, str) else (args or {})
 	takes = inspect.signature(fn).parameters
 	return fn(**{k: v for k, v in given.items() if k in takes and k != "debug"})
+
+
+# The reads a routine may make for one of its readers (held_by), and how each is narrowed to what both may read.
+HELD_BY = ("rights", "meta", "list", "get", "report", "attachment")
+
+
+def held_by(c):
+	"""A read for one of a routine's readers, made as the routine's person: what both may read. The reader's rights only
+	narrow it (asked inside this call, never returned whole), so a role others hold never widens a routine's reads."""
+	from caffyne_connect import grants
+
+	if c["do"] not in HELD_BY:
+		refuse(Misshapen, what="held_by", do=c["do"], among=list(HELD_BY))
+	user = grants.reader(c.get("held_by"))
+	asked = {k: v for k, v in c.items() if k != "held_by"}
+	if c["do"] == "attachment":
+		from caffyne_connect import routine
+
+		with grants.as_reader(user):
+			levels = routine.levels_of(asked["doctype"], asked["name"])
+		return routine.attachment(_needs(asked, "doctype"), _needs(asked, "name"), asked.get("kind") or "pdf", asked.get("print_format") or "", levels)
+	own = read(asked)
+	with grants.as_reader(user):
+		theirs = read(asked)
+	return _both(c["do"], own, theirs)
+
+
+def _both(do, own, theirs):
+	"""What two answers of one read both hold: the reader's, kept to what the routine's person read."""
+	if do == "rights":
+		mine = own.get("kinds") or {}
+		return {"kinds": {d: {p: bool(v and (mine.get(d) or {}).get(p)) for p, v in ps.items()} for d, ps in (theirs.get("kinds") or {}).items()}}
+	if do == "meta":
+		out = dict(own)
+		for part in ("levels", "write_levels"):
+			if part in own:
+				out[part] = sorted(set(own[part]) & set(theirs.get(part) or [0]))
+		return out
+	if do == "get":
+		return {k: v for k, v in own.items() if k in theirs and theirs[k] == v}
+	if do == "list":
+		if not (isinstance(own, dict) and isinstance(theirs, dict) and isinstance(own.get("values"), list) and own.get("keys") == theirs.get("keys")):
+			refuse(Misshapen, what="held_by_list")
+		held = {json.dumps(r, default=str) for r in theirs.get("values") or []}
+		return {**own, "values": [r for r in own["values"] if json.dumps(r, default=str) in held]}
+	# A report: the reader's rows the person's own run holds too, on the reader's columns.
+	keys = _report_keys(theirs.get("columns") or [])
+	mine = {_report_row(r, _report_keys(own.get("columns") or []), keys) for r in own.get("result") or []}
+	return {**theirs, "result": [r for r in theirs.get("result") or [] if _report_row(r, keys, keys) in mine]}
+
+
+def _report_keys(columns):
+	"""Each column of a report's answer by its key: its fieldname, else its label (a "Label:Type" column's first part)."""
+	out = []
+	for c in columns:
+		if isinstance(c, dict):
+			out.append(str(c.get("fieldname") or c.get("label") or ""))
+		else:
+			out.append(str(c).split(":", 1)[0])
+	return out
+
+
+def _report_row(row, keys, wanted):
+	"""A report row's values on the columns wanted, as one comparable whole."""
+	got = dict(row) if isinstance(row, dict) else dict(zip(keys, row if isinstance(row, (list, tuple)) else [], strict=False))
+	return json.dumps([got.get(k) for k in wanted], default=str)
 
 
 def _rights(c):
