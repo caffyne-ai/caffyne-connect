@@ -79,6 +79,49 @@ def named(c, most):
 	return {**got, "values": values}
 
 
+# A name or title field a record is called by.
+TITLE_TYPES = ("Data", "Link", "Dynamic Link", "Read Only", "Small Text", "Select", "Autocomplete")
+# The most of their words read, and of each kind's records holding them.
+WHOLE_WORDS = 12
+WHOLE_ROWS = 40
+
+
+def _words(text):
+	return re.findall(r"[^\W_]+", str(text or "").lower())
+
+
+def named_whole(c, most):
+	"""The kernel's `named_whole`: records their words name whole by a name or title of two or more words, among the kinds
+	the site's global search lists that the person may read. A title counts for a kind the site does not submit; a name
+	inside a longer one found is part of it. [{doctype, name, title?}]"""
+	from frappe.desk.doctype.global_search_settings.global_search_settings import get_doctypes_for_global_search
+
+	words = _words(c.get("text"))
+	asked = [w for w in dict.fromkeys(words) if len(w) > 2][:WHOLE_WORDS]
+	if len(asked) < 2:
+		return []
+	theirs, every = f" {' '.join(words)} ", "%".join(words) + "%"
+	readable = set(frappe.get_user().get_can_read())
+	hits = {}
+	for kind in get_doctypes_for_global_search():
+		meta = frappe.get_meta(kind) if kind in readable else None
+		if meta is None or meta.istable or meta.issingle or meta.is_virtual:
+			continue
+		field = meta.get_field(meta.title_field) if meta.title_field else None
+		title = meta.title_field if field and field.fieldtype in TITLE_TYPES else None
+		cols = ["name", *([title] if title else [])]
+		got = named({"doctype": kind, "fields": cols, "order_by": f"`tab{kind}`.`name` asc", "limit": min(WHOLE_ROWS, most),
+					 "any": [[kind, col, "like", f"%{w}%"] for col in cols for w in asked], "every": [[kind, col, "like", f"%{every}"] for col in cols]}, most)
+		for row in got.get("values") or []:
+			name, held = row[0], row[1] if len(row) > 1 else None
+			for said in (" ".join(_words(name)), "" if meta.is_submittable else " ".join(_words(held))):
+				if len(said.split()) >= 2 and f" {said} " in theirs:
+					hits[(kind, name)] = (said, held)
+					break
+	return [{"doctype": k, "name": n, **({"title": t} if t and t != n else {})} for (k, n), (said, t) in hits.items()
+			if not any(said != o and f" {said} " in f" {o} " for o, _ in hits.values())]
+
+
 def _query(doctype, asked, start, limit):
 	from caffyne_connect import ask
 

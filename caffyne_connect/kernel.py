@@ -23,7 +23,7 @@ from caffyne_connect.refusing import MadeFrom, Misshapen, NotAllowed, RoutineBou
 
 VERSION = 3
 
-READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named")
+READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole")
 WRITES = ("make", "change", "submit", "cancel", "delete", "move", "rename", "comment", "tag", "assign", "share", "follow", "attach")
 # Writes that commit on their own: each is the only command of its batch, once per key.
 ALONE = ("mail", "keep_sheet", "import", "file_opened")
@@ -315,6 +315,10 @@ def read(c):
 		from caffyne_connect import listing
 
 		return listing.named(c, MOST_ROWS)
+	if do == "named_whole":
+		from caffyne_connect import listing
+
+		return listing.named_whole(c, MOST_ROWS)
 	if do == "count":
 		from caffyne_connect.api import _counted
 
