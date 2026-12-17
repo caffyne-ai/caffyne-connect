@@ -5,6 +5,11 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.18
+
+- Renaming many records at once is about a third faster: the site works out which kinds of record link to others once
+  for the batch, instead of once a rename, and again only when something else in the batch changed.
+
 ## 0.14.17
 
 - Caffyne reads the site and the person the way the desk boots them (the `boot` read): the site's versions, formats,

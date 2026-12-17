@@ -360,6 +360,7 @@ def _one(action):
 	if do == "delete":
 		_links_now()
 		frappe.delete_doc(kind, name)
+		_links_kept(doc)
 		return {"type": kind, "name": name, "did": "deleted"}
 	from frappe.model.workflow import apply_workflow
 
@@ -464,13 +465,26 @@ def _renamed(doc, action):
 		refuse(Unsaid, needs="new_name", do="rename")
 	_links_now()
 	got = served(rename_doc, doctype=doc.doctype, old_name=doc.name, new_name=new, merge=bool(action.get("merge")))
+	_links_kept(doc)
 	return {"type": doc.doctype, "name": str(got or new), "did": "renamed", "was": doc.name}
 
 
 def _links_now():
-	"""Frappe keeps which records name which by a dynamic link once a request; a rename or delete later in a batch reads
-	them again, with what the batch wrote before it."""
-	frappe.local.dynamic_link_map = None
+	"""Frappe keeps which kinds a dynamic link names once a request; a rename or delete later in a batch reads them again
+	when anything was written since they were read, so it sees what the batch wrote before it."""
+	at = _writes_so_far()
+	if at is None or getattr(frappe.local, "caffyne_links_at", None) != at:
+		frappe.local.dynamic_link_map = None
+
+
+def _links_kept(doc):
+	"""After a rename or delete: what it wrote changes no kind a dynamic link names, unless the record is a kind itself."""
+	frappe.local.caffyne_links_at = _writes_so_far() if doc.doctype != "DocType" else None
+
+
+def _writes_so_far():
+	writes = getattr(frappe.db, "transaction_writes", None)
+	return None if writes is None else (id(frappe.db), writes)
 
 
 def _tagged(doc, action):
