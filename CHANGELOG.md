@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.22
+
+- A record with a very large table, such as a user's active sessions, a long bill of materials or a big invoice, can
+  now be read: a read gives each table's first rows and how many it holds, and the rest are read a page at a time.
+  Before, a record whose tables came to more than one answer holds could not be read at all.
+
 ## 0.14.21
 
 - A kind's definition, read through the meta command, can now include the pair of fields its calendar keeps a time in

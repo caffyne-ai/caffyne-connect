@@ -3,7 +3,7 @@
 	"jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
 	"info": {
 		"title": "Caffyne Connect",
-		"version": "6",
+		"version": "7",
 		"license": {
 			"name": "AGPL-3.0-only",
 			"identifier": "AGPL-3.0-only"
@@ -248,6 +248,7 @@
 													"type": "string",
 													"enum": [
 														"get",
+														"rows",
 														"list",
 														"count",
 														"meta",

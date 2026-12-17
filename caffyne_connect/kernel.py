@@ -24,9 +24,10 @@ from caffyne_connect.refusing import MadeFrom, Misshapen, NotAllowed, RoutineBou
 # 4: the `stamp` read (what a kind's definition as the person's desk loads it depends on).
 # 5: a routine's grant acts as its person alone; a read for one of its readers says `held_by` (what both may read).
 # 6: the `boot` read (what a profile of the site is made from, the desk's own boot for the person).
-VERSION = 6
+# 7: a `get` gives each table's first page and how many rows it has (`__tables`); the `rows` read gives the others.
+VERSION = 7
 
-READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "stamp", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole", "boot")
+READS = ("get", "rows", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "stamp", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole", "boot")
 WRITES = ("make", "change", "submit", "cancel", "delete", "move", "rename", "comment", "tag", "assign", "share", "follow", "attach")
 # Writes that commit on their own: each is the only command of its batch, once per key.
 ALONE = ("mail", "keep_sheet", "import", "file_opened")
@@ -37,6 +38,9 @@ MOST_COMMANDS = 50
 MOST_IN_BACKGROUND = 500
 MOST_ROWS = 20000
 MOST_BYTES = 5_000_000
+# A record's table is given a page at a time, as a list is: a table of any size never makes its record too large to read.
+TABLE_PAGE = 100
+MOST_TABLE_PAGE = 1000
 # A batch of reads stops taking new commands after this long; each query is also bounded (ask.SECONDS).
 SECONDS = 20
 
@@ -309,9 +313,31 @@ def read(c):
 			beside["__currencies"] = _currencies(held)
 		fields = c.get("fields")
 		doc = {k: held.get(k) for k in fields if held.get(k) is not None} if isinstance(fields, list) else held.as_dict()
+		# Each table as its first page, with how many rows it holds where that is more (`__tables`); the rest by `rows`.
+		page = _table_page(c.get("rows"))
+		cut = {}
+		for df in held.meta.get_table_fields():
+			rows = doc.get(df.fieldname)
+			if isinstance(rows, list) and len(rows) > page:
+				cut[df.fieldname] = len(rows)
+				doc[df.fieldname] = rows[:page]
+		if cut:
+			beside["__tables"] = cut
 		if int(c.get("onload") or 0):
 			doc["__onload"] = _onload(c["doctype"], c["name"])
 		return {**doc, **beside}
+	if do == "rows":
+		# A page of one of a record's tables, read as the record is (its rights, the person's levels): rows from start
+		# (0 the first), and how many the table holds.
+		held = frappe.get_doc(_needs(c, "doctype"), _needs(c, "name"))
+		held.check_permission("read")
+		held.apply_fieldlevel_read_permissions()
+		table = _needs(c, "table")
+		if table not in [df.fieldname for df in held.meta.get_table_fields()]:
+			refuse(Unknown, what="table", name=table, doctype=c["doctype"])
+		rows = held.get(table) or []
+		start = max(0, int(c.get("start") or 0))
+		return {"rows": [r.as_dict() for r in rows[start : start + _table_page(c.get("limit"))]], "count": len(rows), "start": start}
 	if do == "list":
 		from caffyne_connect import listing
 
@@ -1344,6 +1370,15 @@ def _status_map(doctype):
 	if not isinstance(rules, (list, tuple)) or not all(isinstance(r, (list, tuple)) and len(r) == 2 and isinstance(r[0], str) and (r[1] is None or isinstance(r[1], str)) for r in rules):
 		return None
 	return [[r[0], r[1]] for r in rules]
+
+
+def _table_page(asked):
+	"""How many of a table's rows one read gives: as asked, up to MOST_TABLE_PAGE; TABLE_PAGE when none is asked."""
+	try:
+		n = int(asked)
+	except (TypeError, ValueError):
+		return TABLE_PAGE
+	return max(1, min(n, MOST_TABLE_PAGE))
 
 
 def _needs(c, key):
