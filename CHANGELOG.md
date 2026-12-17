@@ -5,6 +5,16 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.14
+
+- The API document says the kernel's version as the kernel does (4).
+
+## 0.14.13
+
+- A new read, `stamp` (kernel 4): one mark of every kind's definition as the person's desk loads it, which changes when a
+  definition, its fields, properties or permissions change, with the apps, the site's User Permissions, or the person's
+  roles, language and words. Caffyne keeps a kind's definition under it, so a record opens in one request to the site.
+
 ## 0.14.12
 
 - Asking a background job how it stands can wait, up to 8 seconds, until the job ends or its count of records made

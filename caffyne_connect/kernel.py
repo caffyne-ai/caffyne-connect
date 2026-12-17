@@ -21,9 +21,10 @@ from caffyne_connect import timed
 from caffyne_connect.api import door, from_server, idempotency_key, opened
 from caffyne_connect.refusing import MadeFrom, Misshapen, NotAllowed, RoutineBound, TryBound, Unknown, Unsaid, Unsettled, refuse
 
-VERSION = 3
+# 4: the `stamp` read (what a kind's definition as the person's desk loads it depends on).
+VERSION = 4
 
-READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole")
+READS = ("get", "list", "count", "meta", "report", "code", "job", "rights", "deleted", "new", "mapped", "transitions", "links", "came_from", "picture", "address", "definitions", "stamp", "printable", "sheet", "template", "imported", "most_kept", "modules", "desk", "sizes", "file", "attachment", "mail_preview", "named", "named_whole")
 WRITES = ("make", "change", "submit", "cancel", "delete", "move", "rename", "comment", "tag", "assign", "share", "follow", "attach")
 # Writes that commit on their own: each is the only command of its batch, once per key.
 ALONE = ("mail", "keep_sheet", "import", "file_opened")
@@ -416,6 +417,8 @@ def read(c):
 		return _transitions(_needs(c, "doctype"), _needs(c, "name"))
 	if do == "definitions":
 		return _definitions(c.get("unless"))
+	if do == "stamp":
+		return {"stamp": _definitions_stamp()}
 	if do == "printable":
 		return _printable(_needs(c, "doctype"), c.get("names") or [])
 	if do == "sizes":
@@ -763,6 +766,21 @@ def _apps():
 		except Exception:  # noqa: BLE001 - an app that states no version is marked by its name
 			out.append(app)
 	return out
+
+
+def _definitions_stamp():
+	"""A mark of every kind's definition as this person's desk loads it: it changes when a definition, its fields,
+	properties or permissions change (Frappe's own metadata version, renewed by each), the apps, which records the site
+	holds to their own people (User Permissions), or the person's roles, language and words."""
+	from frappe import translate
+
+	# Where the desk's boot reads it: Frappe 16's client cache, Frappe 15's cache.
+	held = getattr(frappe, "client_cache", None) or frappe.cache
+	version = held.get_value("metadata_version") or frappe.reset_metadata_version()
+	user = frappe.session.user
+	return _stamped("definitions", version, *_apps(), user, *sorted(frappe.get_roles(user)), translate.get_user_lang(user) or "en",
+		frappe.utils.get_build_version(), *frappe.db.sql("select (select max(modified) from `tabTranslation`), (select count(*) from `tabTranslation`),"
+		" (select max(modified) from `tabUser Permission`), (select count(*) from `tabUser Permission`)")[0])
 
 
 def _definitions(unless=None):
