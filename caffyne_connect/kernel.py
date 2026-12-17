@@ -56,7 +56,8 @@ class _Waits(Exception):
 def run(commands=None, agreed=None, files=None, background=0, check=0, preview=0, tell="", run="", user=""):
 	"""Runs a batch of commands as the person. Reads: one read-only transaction. Writes: all or none, held to the
 	approval level (`upto`) and the card's yes (`agreed`, [{at, shown?}] by 0-based place). background: a write batch
-	as the site's job ({job}; ask with {"do": "job"}). check: whether the batch with this Idempotency-Key went.
+	as the site's job ({job}; ask with {"do": "job"}, which can wait for its end). check: whether the batch with this
+	Idempotency-Key went.
 	preview: a routine's Try, rolled back."""
 	from caffyne_connect import kept
 
@@ -386,7 +387,7 @@ def read(c):
 	if do == "job":
 		from caffyne_connect import act
 
-		return act.job_stop(_needs(c, "job")) if int(c.get("stop") or 0) else act.job(_needs(c, "job"))
+		return act.job_stop(_needs(c, "job")) if int(c.get("stop") or 0) else act.job(_needs(c, "job"), c.get("wait") or 0, c.get("seen"))
 	if do == "call":
 		from caffyne_connect import act
 

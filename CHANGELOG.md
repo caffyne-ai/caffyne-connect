@@ -5,6 +5,11 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.12
+
+- Asking a background job how it stands can wait, up to 8 seconds, until the job ends or its count of records made
+  moves, so a job is followed without a pause between asks.
+
 ## 0.14.11
 
 - A batch that makes a record and names it in a later change of another record shown first goes in one call: the

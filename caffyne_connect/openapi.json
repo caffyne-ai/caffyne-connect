@@ -312,7 +312,7 @@
 											0,
 											1
 										],
-										"description": "1: a write batch as the site's background job; answered {job}, asked with {\"do\": \"job\"}."
+										"description": "1: a write batch as the site's background job; answered {job}, asked with {\"do\": \"job\"}, which with wait (seconds, at most 8) answers once the job ends, its count made moves past seen, or the wait is up."
 									},
 									"check": {
 										"type": "integer",

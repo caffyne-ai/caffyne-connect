@@ -1579,8 +1579,19 @@ def _state(said, rq):
 	return kept
 
 
-def job(job):
-	return _job_now(job)
+# How long a call may wait on a background job before it answers: what holds one of the site's web workers, kept short.
+JOB_WAIT_MOST = 8.0
+
+
+def job(job, wait=0, seen=None):
+	"""A background job the user queued, as it stands. With `wait` (seconds, at most JOB_WAIT_MOST): answered once it
+	ends, its count made moves past `seen`, or the wait is up, so one call follows it without a pause between asks."""
+	out = _job_now(job)
+	until = time.monotonic() + min(max(float(wait or 0), 0.0), JOB_WAIT_MOST)
+	while out["state"] in ("queued", "running") and time.monotonic() < until and (seen is None or int(out.get("made") or 0) == int(seen)):
+		time.sleep(0.05)
+		out = _job_now(job)
+	return {**out, "waited": float(wait or 0) > 0}
 
 
 def _job_now(job):
