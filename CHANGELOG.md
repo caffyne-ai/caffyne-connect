@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.21
+
+- A kind's definition, read through the meta command, can now include the pair of fields its calendar keeps a time in
+  (`calendar`: its start and end fields, as the kind's calendar declares them). A record made for a span of days, such
+  as a shift for tomorrow, can then be checked to hold both its first and its last day.
+
 ## 0.14.20
 
 - A record can now be made with the rows its own form fills from a button, such as a Payroll Entry's employees from Get

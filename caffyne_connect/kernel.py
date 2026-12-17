@@ -344,6 +344,9 @@ def read(c):
 				from caffyne_connect.rights import governs
 
 				out["governs_access"] = governs(doctype)
+			# The pair of fields its calendar keeps a time in (_calendar).
+			if "calendar" in keys:
+				out["calendar"] = _calendar(doctype)
 		else:
 			out = meta.as_dict(no_nulls=True)
 		if isinstance(field_keys, list) and (not isinstance(keys, list) or "fields" in keys):
@@ -1261,6 +1264,20 @@ def _holders(doctype):
 	if not frappe.db.exists("DocType", doctype) or not frappe.get_meta(doctype).istable:
 		return {}
 	return {h: sorted(listing.levels(h)) for h in listing.holders_of([doctype]).get(doctype, []) if frappe.has_permission(h, "read")}
+
+
+def _calendar(doctype):
+	"""The pair of fields a kind keeps a time in, as its calendar declares it: {start, end}, the fieldnames its
+	<kind>_calendar.js field_map gives, read as written from the desk's form meta (never run); None where it declares
+	none."""
+	import re
+
+	from frappe.desk.form.meta import get_meta as form_meta
+
+	js = str(form_meta(doctype).get("__calendar_js") or "")
+	found = re.search(r"field_map\s*:\s*\{([^}]*)\}", js)
+	pair = {k: (re.search(r"\b" + k + r"\s*:\s*[\"']([A-Za-z0-9_]+)[\"']", found.group(1)) if found else None) for k in ("start", "end")}
+	return {k: m.group(1) for k, m in pair.items()} if all(pair.values()) else None
 
 
 def _workflow(doctype):
