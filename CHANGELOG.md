@@ -5,6 +5,14 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.24
+
+- Uninstalling now removes everything the app added: its role and its assignment to users, its scheduled jobs and
+  its four tables, as well as its page, module and the connection. Before, the role stayed while anyone held it, the
+  scheduled jobs stayed until the next migrate, and the tables had to be dropped by hand.
+- A call to one of the connector's entry points that does not say what to do is refused like any other unknown
+  request, instead of failing with a server error.
+
 ## 0.14.23
 
 - A record started from another one with some of its rows chosen, such as an order from a quotation with one of its
@@ -20,8 +28,8 @@ release, before restarting its web workers (see Upgrading in the README).
 
 ## 0.14.21
 
-- A kind's definition, read through the meta command, can now include the pair of fields its calendar keeps a time in
-  (`calendar`: its start and end fields, as the kind's calendar declares them). A record made for a span of days, such
+- A DocType's definition, read through the API's `meta` read, can now include the pair of fields its calendar keeps a time in
+  (`calendar`: its start and end fields, as the DocType's calendar declares them). A record made for a span of days, such
   as a shift for tomorrow, can then be checked to hold both its first and its last day.
 
 ## 0.14.20
@@ -47,11 +55,11 @@ release, before restarting its web workers (see Upgrading in the README).
   currencies and skills, and the person's company, rights, Caffyne access and their apps' tools. Each chat turn reads
   it once, so the web, the phone and a phone whose site page is not signed in all see the site the same way. Nothing is
   written, even for a person who has never opened the desk.
-- Kernel 6.
+- The API's version (the `kernel` method) is now 6.
 
 ## 0.14.16
 
-- A kind's definition, as Caffyne reads it, says whether its records decide who may do what (`governs_access`): the
+- A DocType's definition, as Caffyne reads it, says whether its records decide who may do what (`governs_access`): the
   permission rules, a role, a person's roles, who may open a page or a report, role and module profiles, and User
   Permissions. Caffyne asks your yes on every change to them, whatever your approval mode.
 
@@ -60,17 +68,17 @@ release, before restarting its web workers (see Upgrading in the README).
 - A routine's grant acts only as the person who published it, with their own rights. Its readers (people it names, or
   holders of a role it names) no longer act through it; a read made for one of them says `held_by`, and is made as the
   routine's person, kept to what both may read. A role others hold never widens what a routine reads.
-- Kernel 5.
+- The API's version (the `kernel` method) is now 5.
 
 ## 0.14.14
 
-- The API document says the kernel's version as the kernel does (4).
+- The API description (`openapi.json`) now gives the API's version, 4.
 
 ## 0.14.13
 
-- A new read, `stamp` (kernel 4): one mark of every kind's definition as the person's desk loads it, which changes when a
+- A new read, `stamp` (API version 4): one mark of every DocType's definition as the person's desk loads it, which changes when a
   definition, its fields, properties or permissions change, with the apps, the site's User Permissions, or the person's
-  roles, language and words. Caffyne keeps a kind's definition under it, so a record opens in one request to the site.
+  roles, language and words. Caffyne keeps a DocType's definition under it, so a record opens in one request to the site.
 
 ## 0.14.12
 
@@ -79,13 +87,14 @@ release, before restarting its web workers (see Upgrading in the README).
 
 ## 0.14.11
 
-- A batch that makes a record and names it in a later change of another record shown first goes in one call: the
-  check against the version shown no longer reads the change's values before the record is made.
+- A batch that makes a record and then refers to it in a later change to another record now goes in one call: the
+  check that the other record has not changed since it was shown no longer reads that change's values before the
+  record is made.
 
 ## 0.14.10
 
 - A new read, `named_whole`: the records a message names whole by a name or title of two or more words, among the
-  kinds the site's global search lists that the person may read.
+  document types the site's global search lists that the person may read.
 
 ## 0.14.9
 

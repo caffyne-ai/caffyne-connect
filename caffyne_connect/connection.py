@@ -24,7 +24,7 @@ DOES = {
 
 
 @api.opened
-def run(do, user="", email="", count=0, challenge=""):
+def run(do="", user="", email="", count=0, challenge=""):
 	"""The site's link to Caffyne, one step at a time."""
 	found = DOES.get(str(do or ""))
 	if not found:

@@ -27,9 +27,14 @@ def ensure_role():
 
 
 def drop_role():
-	"""On uninstall, removes the Caffyne User role if nobody holds it."""
-	if frappe.db.exists("Role", ROLE) and not frappe.db.exists("Has Role", {"role": ROLE, "parenttype": "User"}):
-		frappe.delete_doc("Role", ROLE, ignore_permissions=True, force=True)
+	"""On uninstall, removes the Caffyne User role and its holding by anyone: without the app it gives nothing."""
+	if not frappe.db.exists("Role", ROLE):
+		return
+	held = frappe.get_all("Has Role", filters={"role": ROLE, "parenttype": "User"}, pluck="parent")
+	frappe.db.delete("Has Role", {"role": ROLE})
+	frappe.delete_doc("Role", ROLE, ignore_permissions=True, force=True)
+	for user in set(held):
+		frappe.clear_cache(user=user)
 
 
 def holds_role(user):

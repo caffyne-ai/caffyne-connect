@@ -1957,7 +1957,7 @@ def _callable(doctype):
 
 
 @opened
-def run(do, user="", routine="", title="", scope=None, watched=None, deliver=None, dropped_seen=0, beat=""):
+def run(do="", user="", routine="", title="", scope=None, watched=None, deliver=None, dropped_seen=0, beat=""):
 	"""A published routine's standing on the site: its grant, its grants revoked, and what the site tells Caffyne as it
 	changes."""
 	from caffyne_connect import push

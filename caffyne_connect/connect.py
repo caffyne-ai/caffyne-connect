@@ -185,7 +185,7 @@ def uninstalled():
 	from frappe.cache_manager import clear_defaults_cache
 	from frappe.utils.password import delete_all_passwords_for
 
-	from caffyne_connect import push, settings, tokens
+	from caffyne_connect import kept, push, settings, through, tokens
 
 	tokens.drop_client("uninstalled")
 	delete_all_passwords_for(*settings.SECRET[:2])
@@ -193,3 +193,9 @@ def uninstalled():
 	clear_defaults_cache("__global")
 	for key in (push.CACHE, settings.HEARD, settings.LINK):
 		frappe.cache().delete_value(key)
+	# Its scheduled jobs go with it: until the next migrate the scheduler would otherwise run code that is gone.
+	for name in frappe.get_all("Scheduled Job Type", filters={"method": ["like", "caffyne_connect.%"]}, pluck="name"):
+		frappe.delete_doc("Scheduled Job Type", name, ignore_permissions=True, force=True)
+	# Its own tables, made when it was installed: the outbox, the kept keys, what was done through Caffyne, the tokens.
+	for table in (push.TABLE, kept.KEPT, through.TABLE, tokens.TABLE):
+		frappe.db.sql_ddl(f"drop table if exists `{table}`")

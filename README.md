@@ -435,7 +435,10 @@ in Caffyne's privacy policy (https://caffyne.ai/privacy).
   key in the `X-Caffyne-Site-Key` header; a request without the right key is refused before anything runs. Requests that read or change records then switch to the person they are made for,
   and are refused if that person is not an enabled desk user. All of the site's permission checks apply: role
   permissions, user permissions, sharing and permission rules.
-- **This app's methods** can be called only by desk users. Portal and website users are refused.
+- **This app's methods** can be called only by desk users, and changing its settings only by a System Manager.
+  Portal and website users are refused. Three are open to anyone, by design and with nothing to act on: the two
+  steps of signing in with Caffyne, and the page loader's public settings (Caffyne's address and the public keys that
+  check its code).
 
 ### What leaves the site
 
@@ -566,14 +569,10 @@ code is for a newer Caffyne Connect. Update it on this site, then paste the code
 3. Remove the app from the bench if no other site uses it: `bench remove-app caffyne_connect` (on Frappe Cloud,
    remove it from the bench group's Apps tab; with Docker, build an image without it).
 
-Uninstalling removes the app's code, its Caffyne page and its module, and drops the connection: the secret key and
-the site-wide `caffyne_` settings. The four tables described in
-[What is stored on the site](#what-is-stored-on-the-site) are not removed automatically. To remove them, open the
-site's database console with `bench --site <your-site> mariadb` and run:
-
-```sql
-DROP TABLE IF EXISTS `__caffyne_outbox`, `__caffyne_kept`, `__caffyne_through`, `__caffyne_tokens`;
-```
+Uninstalling removes everything the app added to the site: its Caffyne page, report, module and document types,
+the Caffyne User role (and its assignment to users, who keep their other roles), its scheduled jobs, the four tables
+described in [What is stored on the site](#what-is-stored-on-the-site), and the connection: the secret key, the
+sign-in client and the site-wide `caffyne_` settings. Your own documents and users are not touched.
 
 ## Troubleshooting
 
