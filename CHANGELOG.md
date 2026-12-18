@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.26
+
+- A request that stops on an unexpected error says whose code it stopped in: an app installed on the site (by its
+  title), one of the site's Server Scripts (by its name), or Caffyne Connect itself. Before, only an app's internal
+  name was given, and a Server Script or the connector's own code went unnamed.
+
 ## 0.14.25
 
 - A record's PDF given or attached through Caffyne can be printed with the letter head the person chooses, as the

@@ -243,8 +243,14 @@ class CannotSignIn(frappe.PermissionError):
 NOT_THE_SITES_OWN = frozenset(("frappe", "erpnext", "hrms", __name__.split(".")[0]))
 
 
+OURS = __name__.split(".")[0]
+SCRIPT_FILE = "<serverscript>: "
+
+
 def broke_in(err):
-	"""For a "fault", the innermost traceback frame in a custom app: {app, file, line, function}, or None."""
+	"""For a "fault", the code it went wrong in that is not the framework's, or None: this app's own where it was raised
+	in this app ({ours, file, line, function}), else the innermost place in an app of the site's own ({app, title, file,
+	line, function}) or in one of its Server Scripts ({script, line})."""
 	import os
 	import sys
 	import traceback
@@ -255,17 +261,50 @@ def broke_in(err):
 		apps = set(frappe.get_installed_apps()) - NOT_THE_SITES_OWN
 	except Exception:  # noqa: BLE001 - installed apps unreadable: report no location
 		return None
+	frames = list(traceback.walk_tb(err.__traceback__))
+	at = lambda frame: getattr(frame.f_code, "co_qualname", frame.f_code.co_name)  # noqa: E731
+	if frames and _ours(frames[-1][0]):
+		frame, line = frames[-1]
+		folder = os.path.dirname(os.path.dirname(sys.modules[OURS].__file__))
+		return {"ours": True, "file": os.path.relpath(frame.f_code.co_filename, folder), "line": line, "function": at(frame)}
 	found = None
-	for frame, line in traceback.walk_tb(err.__traceback__):
+	for frame, line in frames:
 		app = str(frame.f_globals.get("__name__") or "").split(".")[0]
-		if app in apps:
-			found = (app, frame.f_code.co_filename, line, getattr(frame.f_code, "co_qualname", frame.f_code.co_name))
+		if app in apps or frame.f_code.co_filename.startswith(SCRIPT_FILE):
+			found = (app, frame, line)
 	if found is None:
 		return None
-	app, path, line, function = found
+	app, frame, line = found
+	if frame.f_code.co_filename.startswith(SCRIPT_FILE):
+		script = _script_named(frame.f_code.co_filename[len(SCRIPT_FILE):])
+		return {"script": script, "line": line} if script else None
 	package = getattr(sys.modules.get(app), "__file__", None)
 	folder = os.path.dirname(os.path.dirname(package)) if package else ""
-	return {"app": app, "file": os.path.relpath(path, folder) if folder else os.path.basename(path), "line": line, "function": function}
+	path = frame.f_code.co_filename
+	return {"app": app, **_titled_app(app), "file": os.path.relpath(path, folder) if folder else os.path.basename(path), "line": line, "function": at(frame)}
+
+
+def _ours(frame):
+	"""A frame of this app's own code (its tests are not)."""
+	module = str(frame.f_globals.get("__name__") or "")
+	return module.split(".")[0] == OURS and ".tests" not in module
+
+
+def _titled_app(app):
+	"""{title} of an installed app, as its hooks name it; {} where they give none."""
+	try:
+		title = (frappe.get_hooks("app_title", app_name=app) or [""])[0]
+	except Exception:  # noqa: BLE001 - no hooks to read: the app goes by no title
+		title = ""
+	return {"title": str(title)} if title else {}
+
+
+def _script_named(scrubbed):
+	"""The Server Script whose name the site runs it under (scrubbed), or ""."""
+	try:
+		return next((n for n in frappe.get_all("Server Script", pluck="name") if frappe.scrub(n) == scrubbed), "")
+	except Exception:  # noqa: BLE001 - scripts unreadable: no name to give
+		return ""
 
 
 def noted_where(err):
