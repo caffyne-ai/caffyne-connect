@@ -453,7 +453,7 @@ def read(c):
 	if do == "new":
 		return _new(_needs(c, "doctype"))
 	if do == "mapped":
-		return _mapped(_needs(c, "doctype"), c.get("method"), c.get("sources"), c.get("source_doctype"))
+		return _mapped(_needs(c, "doctype"), c.get("method"), c.get("sources"), c.get("source_doctype"), c.get("rows"))
 	if do == "transitions":
 		return _transitions(_needs(c, "doctype"), _needs(c, "name"))
 	if do == "definitions":
@@ -732,8 +732,9 @@ def _new(doctype):
 	return out
 
 
-def _mapped(doctype, method, sources, source_doctype=None):
-	"""The unsaved record a way of its Create menu starts from these records, as the person."""
+def _mapped(doctype, method, sources, source_doctype=None, rows=None):
+	"""The unsaved record a way of its Create menu starts from these records, as the person. rows: the source rows the
+	person chose (a quote's chosen option), handed to the maker as its form's dialog hands them (routine._rows_chosen)."""
 	import inspect
 
 	from frappe.model.document import Document
@@ -754,13 +755,24 @@ def _mapped(doctype, method, sources, source_doctype=None):
 		takes = routine._record_takes(str(method), of)
 		if not takes or len(sources) > 1:
 			refuse(MadeFrom, what="one_each", of=of, method=method)
-	if takes:
-		frappe.get_doc(of, sources[0]).check_permission("read")
-		doc = served(frappe.get_attr(_in_its_place(str(method))), **{arg: of if part == "doctype" else sources[0] for arg, part in takes.items()})
-	else:
-		doc = served(make_mapped_doc, method=str(method), source_name=sources[0])
-	for more in sources[1:]:
-		doc = served(map_docs, method=str(method), source_names=json.dumps([more]), target_doc=doc)
+	was = {k: frappe.flags[k] for k in ("args", "selected_children") if k in frappe.flags}
+	try:
+		if takes:
+			frappe.get_doc(of, sources[0]).check_permission("read")
+			doc = served(frappe.get_attr(_in_its_place(str(method))), **{arg: of if part == "doctype" else sources[0] for arg, part in takes.items()})
+		else:
+			chosen = {}
+			if rows:
+				given, ticked = routine._rows_chosen(routine._made_from(str(method), source_doctype or None), sources, rows, str(method))
+				chosen = {**({"args": json.dumps(given, default=str)} if given else {}), **({"selected_children": json.dumps(ticked)} if ticked else {})}
+			doc = served(make_mapped_doc, method=str(method), source_name=sources[0], **chosen)
+		for more in sources[1:]:
+			doc = served(map_docs, method=str(method), source_names=json.dumps([more]), target_doc=doc)
+	finally:
+		# Puts back what the request held.
+		for k in ("args", "selected_children"):
+			frappe.flags.pop(k, None)
+		frappe.flags.update(was)
 	out = doc.as_dict(convert_dates_to_str=True) if isinstance(doc, Document) else frappe._dict(doc or {})
 	if out.get("doctype") != doctype:
 		refuse(MadeFrom, what="gave_none", doctype=doctype)

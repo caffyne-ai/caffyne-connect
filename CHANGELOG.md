@@ -5,6 +5,13 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.23
+
+- A record started from another one with some of its rows chosen, such as an order from a quotation with one of its
+  options picked, now starts with those rows when it is first opened to be filled in, as the quotation's own dialog
+  hands them. Before, the chosen option was only kept once the record was made.
+- A method the connector's own tests add for themselves now runs only on a site set up for tests.
+
 ## 0.14.22
 
 - A record with a very large table, such as a user's active sessions, a long bill of materials or a big invoice, can
