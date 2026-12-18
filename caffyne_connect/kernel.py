@@ -449,7 +449,7 @@ def read(c):
 
 		if do == "file":
 			return routine.file(_needs(c, "file"), int(c.get("most") or 0))
-		return routine.attachment(_needs(c, "doctype"), _needs(c, "name"), c.get("kind") or "pdf", c.get("print_format") or "")
+		return routine.attachment(_needs(c, "doctype"), _needs(c, "name"), c.get("kind") or "pdf", c.get("print_format") or "", letterhead=c.get("letterhead") or "")
 	if do == "new":
 		return _new(_needs(c, "doctype"))
 	if do == "mapped":
@@ -578,7 +578,7 @@ def held_by(c):
 
 		with grants.as_reader(user):
 			levels = routine.levels_of(asked["doctype"], asked["name"])
-		return routine.attachment(_needs(asked, "doctype"), _needs(asked, "name"), asked.get("kind") or "pdf", asked.get("print_format") or "", levels)
+		return routine.attachment(_needs(asked, "doctype"), _needs(asked, "name"), asked.get("kind") or "pdf", asked.get("print_format") or "", levels, asked.get("letterhead") or "")
 	own = read(asked)
 	with grants.as_reader(user):
 		theirs = read(asked)

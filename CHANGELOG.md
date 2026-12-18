@@ -5,6 +5,12 @@ Each release of Caffyne Connect, newest first. The version is the one shown on t
 On a bench that keeps one cache for several sites, clear each site's cached hooks (`app_hooks`) after installing any
 release, before restarting its web workers (see Upgrading in the README).
 
+## 0.14.25
+
+- A record's PDF given or attached through Caffyne can be printed with the letter head the person chooses, as the
+  print view's own letter head choice does. A letter head the site does not have, or has disabled, is refused by name
+  with the ones it has.
+
 ## 0.14.24
 
 - Uninstalling now removes everything the app added: its role and its assignment to users, its scheduled jobs and

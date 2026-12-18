@@ -1443,9 +1443,10 @@ def _held_to(doc, levels):
 				d.set(df.fieldname, None)
 
 
-def attachment(doctype, name, kind="pdf", print_format="", levels=None):
+def attachment(doctype, name, kind="pdf", print_format="", levels=None, letterhead=""):
 	"""The attachments a routine's email takes from one record: its PDF or its files, as the person (the kernel's
-	`attachment`). levels: a reader's ({kind: levels}, held_by): their PDF holds only what both may read."""
+	`attachment`). levels: a reader's ({kind: levels}, held_by): their PDF holds only what both may read. letterhead:
+	the letter head its PDF is printed with, as the Print view's choice."""
 	import base64
 
 	doc = frappe.get_doc(doctype, name)
@@ -1460,8 +1461,8 @@ def attachment(doctype, name, kind="pdf", print_format="", levels=None):
 		if levels is not None:
 			doc.apply_fieldlevel_read_permissions()
 			_held_to(doc, levels)
-		data = printed(doc, fmt)
-		return {"files": [{"file_name": f"{name}.pdf", "type": "application/pdf", "content": base64.b64encode(data).decode()}], "printed": print_seen(doc, fmt)}
+		data = printed(doc, fmt, letterhead)
+		return {"files": [{"file_name": f"{name}.pdf", "type": "application/pdf", "content": base64.b64encode(data).decode()}], "printed": print_seen(doc, fmt, letterhead or None)}
 	if kind == "files":
 		out = []
 		for f in frappe.get_all("File", filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0}, fields=["name"], order_by="creation asc", limit=20):
@@ -1560,14 +1561,24 @@ def _page_files(path):
 	return out
 
 
-def printed(doc, fmt):
-	"""A record's PDF as its Print view makes it, as the person, with fields above their levels removed. Modifies the
+def printed(doc, fmt, letterhead=None):
+	"""A record's PDF as its Print view makes it, as the person, with fields above their levels removed. letterhead: one
+	the person chose, as the Print view's own choice of it; else the record's, else the site's default. Modifies the
 	given document."""
 	doc.apply_fieldlevel_read_permissions()
-	data = frappe.get_print(doc.doctype, doc.name, print_format=fmt, doc=doc, as_pdf=True)
+	data = frappe.get_print(doc.doctype, doc.name, print_format=fmt, doc=doc, as_pdf=True, letterhead=_letter_head(letterhead))
 	if len(data) > ATTACHMENT_MOST:
 		refuse(Misshapen, what="too_large", file=f"{doc.name}.pdf", doctype=doc.doctype, name=doc.name, most_mb=ATTACHMENT_MOST // 1024 // 1024)
 	return data
+
+
+def _letter_head(chosen):
+	"""A letter head chosen by name, as the site has it enabled; None when none is chosen."""
+	if not chosen:
+		return None
+	if not frappe.db.exists("Letter Head", {"name": chosen, "disabled": 0}):
+		refuse(Unknown, what="letter_head", name=str(chosen), among=frappe.get_all("Letter Head", filters={"disabled": 0}, pluck="name", limit=20))
+	return chosen
 
 
 def print_seen(doc, fmt, letter_head=None):
